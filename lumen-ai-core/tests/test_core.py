@@ -290,5 +290,30 @@ class CoreTests(unittest.TestCase):
         response = self.client.get("/api/conversations")
         self.assertEqual(response.status_code, 401)
 
+    def test_authenticated_diagnostics_checks_database_and_hides_secrets(self):
+        from unittest.mock import patch
+        from app import health
+        with patch("app.health", new=AsyncMock(return_value={
+            "external_provider_configured": False,
+            "provider_gateway_models": 0,
+            "own_model_configured": False,
+            "own_model_status": "not_configured",
+            "access_configured": True,
+            "storage_backend": "sqlite_ephemeral",
+        })):
+            response = self.client.get("/api/diagnostics", headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["status"], "degraded")
+        self.assertTrue(payload["checks"]["database"]["ok"])
+        self.assertFalse(payload["checks"]["persistent_storage"]["durable"])
+        self.assertNotIn("database_path", str(payload))
+        self.assertNotIn("api_key", str(payload))
+
+    def test_diagnostics_requires_authentication(self):
+        response = self.client.get("/api/diagnostics")
+        self.assertEqual(response.status_code, 401)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -422,6 +422,47 @@ async def health():
         "primary_experience": "own_model" if own_ready else ("external_provider" if provider_configured else "offline_local")
     }
 
+@app.get("/api/diagnostics", dependencies=[Depends(require_access)])
+async def diagnostics():
+    """Executa uma autoverificação autenticada sem revelar caminhos ou segredos."""
+    checks: dict[str, Any] = {}
+    try:
+        with db() as con:
+            con.execute("SELECT 1").fetchone()
+            checks["database"] = {"ok": True, "backend": "postgresql" if DATABASE_URL else "sqlite"}
+            checks["memory_records"] = con.execute("SELECT COUNT(*) FROM memories").fetchone()[0]
+            checks["knowledge_records"] = con.execute("SELECT COUNT(*) FROM knowledge").fetchone()[0]
+            checks["pending_tasks"] = con.execute(
+                "SELECT COUNT(*) FROM tasks WHERE status != 'concluída'"
+            ).fetchone()[0]
+    except Exception:
+        checks["database"] = {"ok": False, "error": "database_unavailable"}
+
+    health_report = await health()
+    checks["model_gateway"] = {
+        "configured": bool(health_report["external_provider_configured"]),
+        "provider_count": health_report["provider_gateway_models"],
+    }
+    checks["self_hosted_model"] = {
+        "configured": health_report["own_model_configured"],
+        "status": health_report["own_model_status"],
+    }
+    checks["access_control"] = {"configured": health_report["access_configured"]}
+    checks["persistent_storage"] = {
+        "backend": health_report["storage_backend"],
+        "durable": health_report["storage_backend"] in ("postgresql", "sqlite_persistent_disk"),
+    }
+    ready = checks["database"]["ok"] and (
+        checks["model_gateway"]["configured"] or checks["self_hosted_model"]["status"] == "ready"
+    )
+    return {
+        "app": "AURION AI",
+        "status": "ready" if ready else "degraded",
+        "checks": checks,
+        "note": "Diagnóstico não executa tarefas externas nem expõe credenciais.",
+    }
+
+
 @app.get("/api/overview", dependencies=[Depends(require_access)])
 def overview():
     with db() as con:
