@@ -2,13 +2,14 @@ name: AURION Android APK
 
 on:
   push:
-    branches: ["lumen-ai-core", "aurion/overhaul"]
+    branches: ["lumen-ai-core", "aurion/overhaul", "aurion/rebuild-v2"]
     paths:
       - "lumen-android/**"
       - "docs/AURION-OVERHAUL.md"
+      - "docs/AURION-REBUILD-V2.md"
       - ".github/workflows/lumen-android.yml"
   pull_request:
-    branches: ["lumen-ai-core", "aurion/overhaul"]
+    branches: ["lumen-ai-core", "aurion/overhaul", "aurion/rebuild-v2"]
     paths:
       - "lumen-android/**"
       - "docs/AURION-OVERHAUL.md"
