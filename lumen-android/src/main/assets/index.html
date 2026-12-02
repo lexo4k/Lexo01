@@ -53,6 +53,14 @@ button{font:inherit;color:inherit;cursor:pointer}
  <section class="sheet">
   <div class="sheet-head"><h2>Núcleo AURION</h2><button class="close" id="closeSettings">×</button></div>
   <div class="statebox" id="modelStatus">Verificando modelo…</div>
+  <div class="sheet-head" style="margin-top:20px"><h2>Conexão online</h2></div>
+  <label class="note" for="routeMode">Modo de resposta</label>
+  <select id="routeMode" class="field"><option value="auto">Automático</option><option value="online">Online (Grok / API compatível)</option><option value="offline">Offline (modelo local)</option></select>
+  <input id="providerUrl" class="field" value="https://api.x.ai/v1/chat/completions" autocomplete="url" placeholder="Endpoint HTTPS compatível com OpenAI">
+  <input id="providerModel" class="field" value="grok-3-mini" autocomplete="off" placeholder="Modelo (ex.: grok-3-mini)">
+  <input id="providerKey" class="field" type="password" autocomplete="new-password" placeholder="Chave da API (armazenada criptografada no Android)">
+  <button class="secondary" id="saveProvider">Salvar conexão online</button>
+  <p class="note">A chave fica no Android Keystore e não é incluída no APK, no código-fonte ou no GitHub. O modo online só funciona depois de cadastrar uma chave válida do provedor.</p>
   <button class="primary" id="prepare">Preparar / ativar modelo</button>
   <button class="secondary" id="chooseModel">Importar modelo GGUF existente</button>
   <p class="note">O instalador contém o aplicativo e o motor de inferência. O modelo de linguagem é um arquivo separado, armazenado no celular. Depois de instalado, a conversa pode funcionar sem internet. A primeira transferência exige Wi-Fi e espaço livre.</p>
@@ -112,7 +120,14 @@ function send(){
  pending.dataset.request=requestId;waiting=true;$("send").disabled=true;
  $("statusLine").textContent="Gerando resposta no modelo local…";
  const recalled=relevantMemories(text);const conversation=history.slice(-12,-1).map(m=>(m.role==="user"?"Pessoa: ":"AURION: ")+m.text).join("\n");const context=(conversation+"\nMEMÓRIAS PERSISTENTES RELEVANTES (fatos salvos explicitamente pela pessoa):\n"+recalled.map(x=>"- "+x).join("\n")).slice(-5000);
- try{window.AurionNative.sendLocalMessage(text,context,requestId)}
+ try{
+  const mode=$("routeMode")?.value||"auto";
+  if(mode==="online")window.AurionNative.sendOnlineMessage(text,context,requestId);
+  else if(mode==="offline")window.AurionNative.sendLocalMessage(text,context,requestId);
+  else if(window.AurionNative.onlineProviderReady())window.AurionNative.sendOnlineMessage(text,context,requestId);
+  else if(window.AurionNative.modelState()==="ready")window.AurionNative.sendLocalMessage(text,context,requestId);
+  else finishError(requestId,"Nenhum motor pronto. Configure uma conexão online ou prepare o modelo offline no Núcleo.");
+ }
  catch(e){finishError(requestId,"Falha ao iniciar o motor: "+e.message)}
 }
 function finishError(id,text){const el=[...$("messages").children].find(n=>n.dataset.request===id);if(el){decorateAiMessage(el,text);el.classList.remove("pending");el.dataset.pending="0"}waiting=false;$("send").disabled=false;$("statusLine").textContent=text}
@@ -162,6 +177,15 @@ $("settings").addEventListener("click",e=>{if(e.target===$("settings"))closeSett
 $("prepare").addEventListener("click",()=>{if(window.AurionNative)window.AurionNative.confirmModelDownload();else setStatus("Abra a versão Android para preparar o modelo.","error")});
 $("chooseModel").addEventListener("click",()=>{if(window.AurionNative)window.AurionNative.chooseDownloadedModel();else setStatus("Importação disponível no Android.","error")});
 
+$("saveProvider").addEventListener("click",()=>{
+ const url=$("providerUrl").value.trim(),model=$("providerModel").value.trim(),key=$("providerKey").value.trim();
+ if(!window.AurionNative){setStatus("Configuração disponível no Android.","error");return}
+ if(!url.startsWith("https://")||!model||!key){setStatus("Informe endpoint HTTPS, modelo e chave da API.","error");return}
+ window.AurionNative.configureOnlineProvider(url,model,key);
+ $("providerKey").value="";
+ setStatus("Configuração online salva com criptografia no Android.","ready");
+});
+try{$("routeMode").value=localStorage.getItem("aurion_route_mode")||"auto";$("routeMode").addEventListener("change",e=>localStorage.setItem("aurion_route_mode",e.target.value))}catch{}
 render();
 function aurionStartupCheck(){
  if(!window.AurionNative)return;
@@ -172,6 +196,8 @@ function aurionStartupCheck(){
   if(state==="downloaded"||state==="shared"){window.onAurionModelState("downloaded","Modelo encontrado. Toque em Preparar / ativar modelo para iniciar o modo offline.");return}
   if(state==="blocked"){window.onAurionModelState("blocked",window.AurionNative.localModelBlockReason());return}
   window.onAurionModelState("missing","AURION abriu sem iniciar downloads. Configure o modo offline quando desejar.");
+ }catch(e){setStatus("Falha ao verificar o núcleo: "+e.message,"error")}
+}
 
 </script>
 </body>
