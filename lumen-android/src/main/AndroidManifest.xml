@@ -27,10 +27,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <service
-            android:name=".MinecraftBridgeService"
-            android:exported="false"
-            android:stopWithTask="true"
-            android:foregroundServiceType="dataSync" />
+
     </application>
 </manifest>
