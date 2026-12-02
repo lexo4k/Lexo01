@@ -131,6 +131,14 @@ function send(){
  catch(e){finishError(requestId,"Falha ao iniciar o motor: "+e.message)}
 }
 function finishError(id,text){const el=[...$("messages").children].find(n=>n.dataset.request===id);if(el){decorateAiMessage(el,text);el.classList.remove("pending");el.dataset.pending="0"}waiting=false;$("send").disabled=false;$("statusLine").textContent=text}
+window.onAurionNativeChunk=function(delta,id){
+ const el=[...$("messages").children].find(n=>n.dataset.request===id);
+ if(!el)return;
+ const previous=el.dataset.streamText||"";
+ el.dataset.streamText=previous+String(delta||"");
+ el.textContent=el.dataset.streamText;
+ $("messages").scrollTop=$("messages").scrollHeight;
+};
 window.onAurionNativeAnswer=function(answer,failed,id){
  const el=[...$("messages").children].find(n=>n.dataset.request===id);if(!el)return;
  const text=String(answer||"");decorateAiMessage(el,text);el.classList.remove("pending");el.dataset.pending="0";
