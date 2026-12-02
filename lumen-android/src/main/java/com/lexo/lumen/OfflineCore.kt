@@ -45,7 +45,7 @@ internal object OfflineCore {
         if (math != null) {
             return try {
                 val value = ArithmeticParser(math).parse()
-                val formatted = String.format(Locale("pt", "BR"), "%.10f", value)
+                String.format(Locale("pt", "BR"), "%.10f", value)
                     .trimEnd('0').trimEnd(',')
             } catch (_: Exception) {
                 return Reply("Não consegui resolver essa expressão. Confira os operadores e os parênteses.", "math_error")
