@@ -55,7 +55,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="statebox" id="modelStatus">Verificando modelo…</div>
   <div class="sheet-head" style="margin-top:20px"><h2>Conexão online</h2></div>
   <label class="note" for="routeMode">Modo de resposta</label>
-  <select id="routeMode" class="field"><option value="auto">Automático</option><option value="online">Online (Grok / API compatível)</option><option value="offline">Offline (modelo local)</option></select>
+  <select id="routeMode" class="field"><option value="offline">Offline (AURION local)</option><option value="auto">Automático (local primeiro)</option><option value="online">Online (opcional)</option></select>
   <input id="providerUrl" class="field" value="https://api.x.ai/v1/chat/completions" autocomplete="url" placeholder="Endpoint HTTPS compatível com OpenAI">
   <input id="providerModel" class="field" value="grok-3-mini" autocomplete="off" placeholder="Modelo (ex.: grok-3-mini)">
   <input id="providerKey" class="field" type="password" autocomplete="new-password" placeholder="Chave da API (armazenada criptografada no Android)">
@@ -193,7 +193,7 @@ $("saveProvider").addEventListener("click",()=>{
  $("providerKey").value="";
  setStatus("Configuração online salva com criptografia no Android.","ready");
 });
-try{$("routeMode").value=localStorage.getItem("aurion_route_mode")||"auto";$("routeMode").addEventListener("change",e=>localStorage.setItem("aurion_route_mode",e.target.value))}catch{}
+try{$("routeMode").value=localStorage.getItem("aurion_route_mode")||"offline";$("routeMode").addEventListener("change",e=>localStorage.setItem("aurion_route_mode",e.target.value))}catch{}
 render();
 function aurionStartupCheck(){
  if(!window.AurionNative)return;
