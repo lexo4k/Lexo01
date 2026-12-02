@@ -713,39 +713,13 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun resumeAuthorizedModelSetup() {
-            if (modelState() != "missing") {
-                prepareLocalModel()
-                return
-            }
-            modelBusy = true
-            localScope.launch {
-                try {
-                    val candidate = withContext(Dispatchers.IO) { scanDownloadedModels() }
-                    if (candidate != null) {
-                        modelMemoryBlockReason(candidate.size)?.let { reason ->
-                            modelBusy = false
-                            notifyModel("error", reason)
-                            return@launch
-                        }
-                        selectProfileForDownloadedSize(candidate.size)
-                        discoveredModelUri = candidate.uri
-                        discoveredModelName = candidate.name
-                        discoveredModelSize = candidate.size
-                        withContext(Dispatchers.IO) { restoreDiscoveredModel(candidate) }
-                        loadLocalModel()
-                    } else {
-                        modelBusy = false
-                        // A preparação inicial é automática. O downloadModel() só baixa em Wi-Fi
-                        // e valida espaço livre antes de gravar o modelo no armazenamento privado.
-                        val prefs = getSharedPreferences("aurion_permissions", MODE_PRIVATE)
-                        prefs.edit().putBoolean("model_download_authorized", true).apply()
-                        notifyModel("missing", "Preparando automaticamente o modelo local compacto. O download só começa em Wi-Fi e exige espaço livre.")
-                        downloadModel()
-                    }
-                } catch (e: Exception) {
-                    modelBusy = false
-                    notifyModel("error", "Falha ao localizar ou preparar o modelo já baixado: " + (e.message ?: "erro desconhecido"))
-                }
+            // Startup is status-only: never scan, download, or load a GGUF automatically.
+            when (modelState()) {
+                "ready" -> notifyModel("ready", "Modelo local pronto.")
+                "downloaded", "shared" -> notifyModel("downloaded", "Modelo encontrado. Toque em Preparar / ativar modelo para usar o modo offline.")
+                "blocked" -> notifyModel("blocked", localModelBlockReason())
+                "working" -> notifyModel("working", "Preparação local em andamento.")
+                else -> notifyModel("missing", "AURION abriu sem iniciar downloads. Configure o modo offline quando desejar.")
             }
         }
 
@@ -992,7 +966,7 @@ class MainActivity : Activity() {
         ) {
             inferenceMutex.withLock {
                 try {
-                    val active = localModel ?: loadLocalModel()
+                    val active = localModel ?: throw IllegalStateException("O modelo local ainda não está preparado. Abra Núcleo e toque em Preparar / ativar modelo. O envio não vai bloquear carregando um modelo pesado.")
                     val pendingAnswer = loadPendingMinecraftReply(event)
                     if (pendingAnswer != null) {
                         saveMinecraftNpcMemory(event, pendingAnswer)
@@ -1533,14 +1507,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         activityForeground = true
-        if (::aurionBridge.isInitialized) aurionBridge.resumeMinecraftAssistant()
-        if (::aurionBridge.isInitialized &&
-            getSharedPreferences("aurion_permissions", MODE_PRIVATE).getBoolean("model_download_authorized", false) &&
-            aurionBridge.modelState() == "missing") {
-            mainHandler.postDelayed({
-                if (::aurionBridge.isInitialized && aurionBridge.modelState() == "missing") aurionBridge.downloadModel()
-            }, 700L)
-        }
+        // No downloads, model initialization, or auxiliary services on resume.
     }
 
     override fun onPause() {
@@ -1559,8 +1526,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        if (::aurionBridge.isInitialized) aurionBridge.pauseMinecraftAssistant()
-        stopMinecraftBridgeService()
         localScope.cancel()
         activeLocationListener?.let { listener -> try { (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(listener) } catch (_: Exception) {} }
         locationTimeout?.let { mainHandler.removeCallbacks(it) }
