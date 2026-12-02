@@ -123,8 +123,6 @@ function send(){
  try{
   const mode=$("routeMode")?.value||"auto";
   if(mode==="online")window.AurionNative.sendOnlineMessage(text,context,requestId);
-  else if(mode==="offline")window.AurionNative.sendLocalMessage(text,context,requestId);
-  else if(window.AurionNative.onlineProviderReady())window.AurionNative.sendOnlineMessage(text,context,requestId);
   else window.AurionNative.sendLocalMessage(text,context,requestId);
  }
  catch(e){finishError(requestId,"Falha ao iniciar o motor: "+e.message)}
@@ -141,7 +139,7 @@ window.onAurionNativeChunk=function(delta,id){
 window.onAurionNativeAnswer=function(answer,failed,id){
  const el=[...$("messages").children].find(n=>n.dataset.request===id);if(!el)return;
  const text=String(answer||"");decorateAiMessage(el,text);el.classList.remove("pending");el.dataset.pending="0";
- if(!failed){history.push({role:"assistant",text});persist();$("statusLine").textContent=(($("routeMode")?.value||"auto")==="offline"||(($("routeMode")?.value||"auto")==="auto"&&!window.AurionNative?.onlineProviderReady?.()))?"Resposta gerada no aparelho.":"Resposta gerada pelo provedor online.";if(voiceOn)window.AurionNative?.speakText?.(text)}
+ if(!failed){history.push({role:"assistant",text});persist();$("statusLine").textContent=(($("routeMode")?.value||"offline")==="online")?"Resposta gerada pelo provedor online.":"Resposta gerada no aparelho.";if(voiceOn)window.AurionNative?.speakText?.(text)}
  else $("statusLine").textContent="O núcleo encontrou um erro.";
  waiting=false;$("send").disabled=false;$("messages").scrollTop=$("messages").scrollHeight;
 };
