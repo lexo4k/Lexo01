@@ -63,3 +63,10 @@ Status: implementation plan and technical baseline. This branch is the clean reb
 6. Run unit tests, APK build, static checks, then physical-device smoke tests for cold launch, online response, offline response, cancellation, and restart recovery.
 
 A successful Gradle build is not evidence that online credentials, model performance, or physical-device behavior are correct. Do not claim those are verified until they are tested.
+
+
+## First-party offline cognition core (implemented)
+
+The Android app now includes `OfflineCore`, a deterministic Kotlin component that runs entirely on-device and does not call an API. It handles greetings, identity/capability questions, local date/time, arithmetic with precedence/parentheses, basic status, and narrowly scoped recall from context explicitly supplied by the app. Unknown/open-ended prompts return no answer from this component; the app then clearly requests an installed GGUF model instead of fabricating a response.
+
+This is the first native AURION-owned reasoning layer, not a trained generative language model. It establishes the local intent/response boundary and has unit tests. The GGUF runtime remains the generative engine for open-ended conversation when installed. Future work can expand the local planner, tool registry, retrieval, and safe action execution without making a cloud API mandatory.
