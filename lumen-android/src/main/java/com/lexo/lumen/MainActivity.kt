@@ -942,7 +942,16 @@ class MainActivity : Activity() {
             localScope.launch {
                 inferenceMutex.withLock {
                     try {
-                        val active = localModel ?: throw IllegalStateException("O modelo offline não está preparado. Abra Núcleo e toque em Preparar / ativar modelo.")
+                        val active = localModel
+                        if (active == null) {
+                            val localReply = OfflineCore.respond(prompt, history)
+                            if (localReply != null) {
+                                android.util.Log.i("AurionOfflineCore", "Intent local atendida: ${localReply.intent}")
+                                notifyAnswer(localReply.text, false, requestId)
+                                return@withLock
+                            }
+                            throw IllegalStateException("O núcleo próprio está ativo, mas esta solicitação exige o modelo generativo offline. Instale e prepare um GGUF em Núcleo. Nenhuma API externa é necessária para usar o núcleo básico.")
+                        }
                         val system = """
                             Você é AURION, uma assistente de IA pessoal em português brasileiro, executada localmente.
                             IDENTIDADE: seja inteligente, objetiva, curiosa, criativa, serena e tecnicamente precisa. Fale com naturalidade, sem teatralidade, sem imitar personagens ou pessoas. Não afirme consciência ou sentimentos humanos.
