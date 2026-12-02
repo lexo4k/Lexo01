@@ -1024,9 +1024,10 @@ class MainActivity : Activity() {
         // entregues ao runtime nativo em celulares de 4 GB, onde uma alocação pode
         // encerrar o processo ou deixar a interface aparentemente congelada.
         val maxModelBytesForDevice = (memory.totalMem * 0.28).toLong()
-        val androidReserve = 600_000_000L
-        val availableBudget = (memory.availMem - androidReserve).coerceAtLeast(0L)
-        val usableBudget = minOf(totalBudget, availableBudget)
+        // estimatedRequired already includes the 600 MB Android reserve.
+        // Do not subtract the reserve from availMem a second time: that double-count
+        // made a 0.5B model impossible to load even when the estimate fit in RAM.
+        val usableBudget = minOf(totalBudget, memory.availMem)
         if (memory.lowMemory || modelBytes > maxModelBytesForDevice || estimatedRequired > usableBudget) {
             return "Modelo detectado (" + String.format(Locale.US, "%.2f", modelBytes / 1_000_000_000.0) +
                 " GB), mas a estimativa de memória para executá-lo é " +
