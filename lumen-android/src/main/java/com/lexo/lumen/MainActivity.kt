@@ -887,6 +887,7 @@ class MainActivity : Activity() {
                     val body = JSONObject()
                         .put("model", model)
                         .put("temperature", 0.7)
+                        .put("stream", true)
                         .put("messages", JSONArray()
                             .put(JSONObject().put("role", "system").put("content",
                                 "Você é AURION, uma assistente de IA pessoal. Responda em português brasileiro, com precisão, clareza e objetividade. Não invente ações, pesquisas ou testes. Contexto recente e memórias relevantes:\\n" + history.take(12000)))
@@ -905,15 +906,29 @@ class MainActivity : Activity() {
                             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                             val code = connection.responseCode
                             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                            val payload = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(200_000) }.orEmpty()
                             if (code !in 200..299) {
+                                val payload = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(20_000) }.orEmpty()
                                 val message = try { JSONObject(payload).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
                                 throw IllegalStateException("Provedor online HTTP $code: " + (message?.takeIf { it.isNotBlank() } ?: payload.take(500)))
                             }
-                            val json = JSONObject(payload)
-                            json.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")
-                                ?.takeIf { it.isNotBlank() }
-                                ?: throw IllegalStateException("O provedor respondeu sem conteúdo de mensagem.")
+                            val answer = StringBuilder()
+                            stream?.bufferedReader(Charsets.UTF_8)?.useLines { lines ->
+                                lines.forEach { line ->
+                                    if (!line.startsWith("data:")) return@forEach
+                                    val data = line.removePrefix("data:").trim()
+                                    if (data.isEmpty() || data == "[DONE]") return@forEach
+                                    val delta = try {
+                                        val event = JSONObject(data)
+                                        event.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content").orEmpty()
+                                    } catch (_: Exception) { "" }
+                                    if (delta.isNotEmpty()) {
+                                        answer.append(delta)
+                                        notifyChunk(delta, requestId)
+                                    }
+                                }
+                            }
+                            answer.toString().takeIf { it.isNotBlank() }
+                                ?: throw IllegalStateException("O provedor encerrou o fluxo sem gerar conteúdo.")
                         } finally { connection.disconnect() }
                     }
                     notifyAnswer(response.trim(), false, requestId)
@@ -1059,6 +1074,11 @@ class MainActivity : Activity() {
 
     private fun notifyModel(state: String, detail: String) {
         val script = "window.onAurionModelState && window.onAurionModelState(${JSONObject.quote(state)},${JSONObject.quote(detail)})"
+        if (::web.isInitialized) runOnUiThread { web.evaluateJavascript(script, null) }
+    }
+
+    private fun notifyChunk(delta: String, requestId: String) {
+        val script = "window.onAurionNativeChunk && window.onAurionNativeChunk(" + JSONObject.quote(delta) + "," + JSONObject.quote(requestId) + ")"
         if (::web.isInitialized) runOnUiThread { web.evaluateJavascript(script, null) }
     }
 
