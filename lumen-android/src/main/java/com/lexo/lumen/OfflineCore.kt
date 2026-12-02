@@ -37,7 +37,8 @@ internal object OfflineCore {
             return Reply("Neste núcleo local consigo responder saudações, informar data e hora, resolver expressões aritméticas e explicar meu estado. A memória e o histórico ficam no aparelho. Para redigir, analisar assuntos amplos e conversar livremente, instale e prepare um modelo GGUF compatível.", "capabilities")
         }
         if (q.contains("voce esta online") || q.contains("esta funcionando") || q == "status") {
-            return Reply("Núcleo local AURION: ativo. Motor determinístico: disponível. Modelo generativo GGUF: " + if (context.contains("[LOCAL_MODEL_READY]")) "marcado como preparado." else "não confirmado nesta solicitação." + " Conexão externa não é necessária para as funções básicas.", "status")
+            val modelStatus = if (context.contains("[LOCAL_MODEL_READY]")) "marcado como preparado." else "não confirmado nesta solicitação."
+            return Reply("Núcleo local AURION: ativo. Motor determinístico: disponível. Modelo generativo GGUF: " + modelStatus + " Conexão externa não é necessária para as funções básicas.", "status")
         }
 
         val math = extractMath(raw)
