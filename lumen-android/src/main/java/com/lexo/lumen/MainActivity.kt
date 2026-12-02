@@ -1208,11 +1208,84 @@ class MainActivity : Activity() {
             locationTimeout = null
         }
 
+        @JavascriptInterface fun configureOnlineProvider(endpoint: String, model: String, apiKey: String) {
+            val cleanEndpoint = endpoint.trim()
+            val cleanModel = model.trim()
+            val cleanKey = apiKey.trim()
+            if (!cleanEndpoint.startsWith("https://") || cleanEndpoint.length > 512 ||
+                !cleanModel.matches(Regex("[A-Za-z0-9._:/-]{1,100}")) ||
+                cleanKey.length !in 12..512) {
+                notifyModel("error", "Configuração inválida. Use endpoint HTTPS, nome de modelo válido e chave de API.")
+                return
+            }
+            val prefs = getSharedPreferences("aurion_online_provider", MODE_PRIVATE)
+            prefs.edit().putString("endpoint", cleanEndpoint).putString("model", cleanModel).apply()
+            SecureTokenStore.put(this@MainActivity, "online_api_key", cleanKey)
+            notifyModel("ready", "Provedor online configurado com segurança.")
+        }
+
+        @JavascriptInterface fun onlineProviderReady(): Boolean {
+            val prefs = getSharedPreferences("aurion_online_provider", MODE_PRIVATE)
+            return prefs.getString("endpoint", null)?.startsWith("https://") == true &&
+                !prefs.getString("model", "").isNullOrBlank() &&
+                !SecureTokenStore.get(this@MainActivity, "online_api_key").isNullOrBlank()
+        }
+
+        @JavascriptInterface fun sendOnlineMessage(prompt: String, history: String, requestId: String) {
+            localScope.launch {
+                try {
+                    val prefs = getSharedPreferences("aurion_online_provider", MODE_PRIVATE)
+                    val endpoint = prefs.getString("endpoint", null)
+                        ?: throw IllegalStateException("Configure o provedor online no Núcleo.")
+                    val model = prefs.getString("model", null)
+                        ?: throw IllegalStateException("Nome do modelo online ausente.")
+                    val apiKey = SecureTokenStore.get(this@MainActivity, "online_api_key")
+                        ?: throw IllegalStateException("Chave da API não configurada.")
+                    if (!endpoint.startsWith("https://")) throw IllegalArgumentException("O endpoint precisa usar HTTPS.")
+                    val body = JSONObject()
+                        .put("model", model)
+                        .put("temperature", 0.7)
+                        .put("messages", JSONArray()
+                            .put(JSONObject().put("role", "system").put("content",
+                                "Você é AURION, uma assistente de IA pessoal. Responda em português brasileiro, com precisão, clareza e objetividade. Não invente ações, pesquisas ou testes. Contexto recente e memórias relevantes:\\n" + history.take(12000)))
+                            .put(JSONObject().put("role", "user").put("content", prompt.take(12000))))
+                    val response = withContext(Dispatchers.IO) {
+                        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            connectTimeout = 15_000
+                            readTimeout = 90_000
+                            doOutput = true
+                            setRequestProperty("Authorization", "Bearer " + apiKey)
+                            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                            setRequestProperty("Accept", "application/json")
+                        }
+                        try {
+                            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                            val code = connection.responseCode
+                            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                            val payload = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(200_000) }.orEmpty()
+                            if (code !in 200..299) {
+                                val message = try { JSONObject(payload).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                                throw IllegalStateException("Provedor online HTTP $code: " + (message?.takeIf { it.isNotBlank() } ?: payload.take(500)))
+                            }
+                            val json = JSONObject(payload)
+                            json.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")
+                                ?.takeIf { it.isNotBlank() }
+                                ?: throw IllegalStateException("O provedor respondeu sem conteúdo de mensagem.")
+                        } finally { connection.disconnect() }
+                    }
+                    notifyAnswer(response.trim(), false, requestId)
+                } catch (e: Exception) {
+                    notifyAnswer("Falha no modo online: " + (e.message ?: "erro de conexão"), true, requestId)
+                }
+            }
+        }
+
         @JavascriptInterface fun sendLocalMessage(prompt: String, history: String, requestId: String) {
             localScope.launch {
                 inferenceMutex.withLock {
                     try {
-                        val active = localModel ?: loadLocalModel()
+                        val active = localModel ?: throw IllegalStateException("O modelo offline não está preparado. Abra Núcleo e toque em Preparar / ativar modelo.")
                         val system = """
                             Você é AURION, uma assistente de IA pessoal em português brasileiro, executada localmente.
                             IDENTIDADE: seja inteligente, objetiva, curiosa, criativa, serena e tecnicamente precisa. Fale com naturalidade, sem teatralidade, sem imitar personagens ou pessoas. Não afirme consciência ou sentimentos humanos.
