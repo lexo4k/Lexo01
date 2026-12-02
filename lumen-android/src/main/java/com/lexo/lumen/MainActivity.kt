@@ -1018,19 +1018,23 @@ class MainActivity : Activity() {
         (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
         // GGUF pode exigir memória adicional para buffers, contexto e estruturas nativas.
         // Usa RAM física com margem, em vez de um teto fixo que bloqueava qualquer arquivo >2,5 GB.
-        val estimatedRequired = (modelBytes * 1.35).toLong() + 450_000_000L
-        val totalBudget = (memory.totalMem * 0.82).toLong()
-        // Reserva RAM para Android e apps em primeiro plano. O limite total, sozinho,
-        // podia aprovar um modelo mesmo quando quase toda a RAM já estava ocupada.
-        val androidReserve = 350_000_000L
+        val estimatedRequired = (modelBytes * 1.45).toLong() + 600_000_000L
+        val totalBudget = (memory.totalMem * 0.72).toLong()
+        // Limite conservador por RAM física: evita que modelos de vários GB sejam
+        // entregues ao runtime nativo em celulares de 4 GB, onde uma alocação pode
+        // encerrar o processo ou deixar a interface aparentemente congelada.
+        val maxModelBytesForDevice = (memory.totalMem * 0.28).toLong()
+        val androidReserve = 600_000_000L
         val availableBudget = (memory.availMem - androidReserve).coerceAtLeast(0L)
         val usableBudget = minOf(totalBudget, availableBudget)
-        if (memory.lowMemory || estimatedRequired > usableBudget) {
+        if (memory.lowMemory || modelBytes > maxModelBytesForDevice || estimatedRequired > usableBudget) {
             return "Modelo detectado (" + String.format(Locale.US, "%.2f", modelBytes / 1_000_000_000.0) +
                 " GB), mas a estimativa de memória para executá-lo é " +
                 String.format(Locale.US, "%.2f", estimatedRequired / 1_000_000_000.0) +
-                " GB. RAM disponível agora: " + String.format(Locale.US, "%.2f", memory.availMem / 1_000_000_000.0) +
-                " GB; o AURION preserva 350 MB de margem para o Android. A RAM atual não oferece margem segura para carregar este modelo. " +
+                " GB. RAM física: " + String.format(Locale.US, "%.2f", memory.totalMem / 1_000_000_000.0) +
+                " GB; RAM disponível agora: " + String.format(Locale.US, "%.2f", memory.availMem / 1_000_000_000.0) +
+                " GB. O AURION preserva 600 MB para o Android e aplica um limite conservador por dispositivo para evitar travamento do runtime. " +
+                "Use o modelo compacto Qwen 0.5B (aprox. 500 MB) neste aparelho. " +
                 "Feche outros aplicativos e tente novamente quando houver mais memória livre. O arquivo não foi apagado nem baixado novamente."
         }
         return null
