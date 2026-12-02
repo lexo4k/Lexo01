@@ -41,7 +41,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <header><div class="brand">AURION</div><div class="status"><span id="dot" class="dot"></span><span id="connection">INICIALIZANDO</span></div></header>
 <main>
  <section id="messages" aria-live="polite">
-  <div class="welcome" id="welcome"><div class="welcome-mark">A U R I O N</div><h1>Estou aqui.</h1><p>Uma conversa direta. Seu modelo roda no aparelho e suas mensagens ficam neste dispositivo.</p></div>
+  <div class="welcome" id="welcome"><div class="welcome-mark">A U R I O N</div><h1>Estou aqui.</h1><p>Uma assistente pessoal com modos online e offline. Suas conversas e memórias ficam salvas neste dispositivo.</p></div>
  </section>
  <div id="statusLine">Verificando o núcleo local…</div>
  <section class="composer">
@@ -134,7 +134,7 @@ function finishError(id,text){const el=[...$("messages").children].find(n=>n.dat
 window.onAurionNativeAnswer=function(answer,failed,id){
  const el=[...$("messages").children].find(n=>n.dataset.request===id);if(!el)return;
  const text=String(answer||"");decorateAiMessage(el,text);el.classList.remove("pending");el.dataset.pending="0";
- if(!failed){history.push({role:"assistant",text});persist();$("statusLine").textContent="Resposta gerada localmente.";if(voiceOn)window.AurionNative?.speakText?.(text)}
+ if(!failed){history.push({role:"assistant",text});persist();$("statusLine").textContent=(($("routeMode")?.value||"auto")==="offline"||(($("routeMode")?.value||"auto")==="auto"&&!window.AurionNative?.onlineProviderReady?.()))?"Resposta gerada no aparelho.":"Resposta gerada pelo provedor online.";if(voiceOn)window.AurionNative?.speakText?.(text)}
  else $("statusLine").textContent="O núcleo encontrou um erro.";
  waiting=false;$("send").disabled=false;$("messages").scrollTop=$("messages").scrollHeight;
 };
