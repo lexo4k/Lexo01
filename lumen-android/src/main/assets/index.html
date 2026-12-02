@@ -56,19 +56,6 @@ button{font:inherit;color:inherit;cursor:pointer}
   <button class="primary" id="prepare">Preparar / ativar modelo</button>
   <button class="secondary" id="chooseModel">Importar modelo GGUF existente</button>
   <p class="note">O instalador contém o aplicativo e o motor de inferência. O modelo de linguagem é um arquivo separado, armazenado no celular. Depois de instalado, a conversa pode funcionar sem internet. A primeira transferência exige Wi-Fi e espaço livre.</p>
-  <div class="sheet-head" style="margin-top:22px"><h2>Minecraft Bedrock</h2></div>
-  <div class="statebox">AURION usa o modelo GGUF deste aparelho para gerar falas. A conexão exige um mundo em Bedrock Dedicated Server compatível. Mundo local de um jogador e Realms não recebem esta ponte.</div>
-  <label class="note" for="minecraftRelayUrl">Endereço HTTPS do relay AURION</label>
-  <input class="field" id="minecraftRelayUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://seu-relay-aurion">
-  <button class="secondary" id="minecraftConnect">Verificar modelo e gerar código de pareamento</button>
-  <div class="statebox hidden" id="minecraftPairingBox" style="margin-top:10px">
-   Código para o companion do servidor:
-   <strong class="pairing-code" id="minecraftPairingCode">--------</strong>
-   <div class="note" id="minecraftPairingExpiry">O código expira em cinco minutos.</div>
-  </div>
-  <div class="note" id="minecraftStatus">A ponte fica ativa somente enquanto AURION estiver aberto em primeiro plano.</div>
-  <button class="secondary" id="minecraftStop">Desconectar ponte Minecraft</button>
-  <p class="note">O código é de uso único. O token do servidor fica fora do add-on e é guardado pelo companion no computador/servidor BDS. O APK não contém chaves privadas.</p>
  </section>
 </div>
 <script>
@@ -160,16 +147,8 @@ window.onAurionConversationBackup=function(serialized){
  }catch(e){$("statusLine").textContent="O backup de conversa existe, mas não pôde ser lido."}
 };
 window.onAurionArtifactSaved=function(ok,message){$("statusLine").textContent=message||(ok?"Arquivo salvo.":"Falha ao salvar arquivo.")};
-window.onMinecraftPairingStarted=function(code,expiresIn){
- $("minecraftPairingCode").textContent=String(code||"--------");
- $("minecraftPairingExpiry").textContent="Código de uso único. Expira em "+Math.max(1,Math.ceil(Number(expiresIn||300)/60))+" min. Digite-o no companion BDS.";
- $("minecraftPairingBox").classList.remove("hidden");
- $("minecraftStatus").textContent="Modelo local carregado. Aguardando o companion do servidor concluir o pareamento.";
-};
-window.onMinecraftStatus=function(message){
- $("statusLine").textContent=message||"";
- $("minecraftStatus").textContent=message||"";
-};
+
+
 function resizeInput(){const el=$("message");el.style.height="42px";el.style.height=Math.min(el.scrollHeight,130)+"px"}
 $("send").addEventListener("click",send);
 $("message").addEventListener("input",resizeInput);
@@ -182,29 +161,18 @@ $("coreButton").addEventListener("click",openSettings);$("closeSettings").addEve
 $("settings").addEventListener("click",e=>{if(e.target===$("settings"))closeSettings()});
 $("prepare").addEventListener("click",()=>{if(window.AurionNative)window.AurionNative.confirmModelDownload();else setStatus("Abra a versão Android para preparar o modelo.","error")});
 $("chooseModel").addEventListener("click",()=>{if(window.AurionNative)window.AurionNative.chooseDownloadedModel();else setStatus("Importação disponível no Android.","error")});
-$("minecraftConnect").addEventListener("click",()=>{
- const url=$("minecraftRelayUrl").value.trim();
- if(!url.startsWith("https://")){$("minecraftStatus").textContent="Informe uma URL HTTPS válida do relay.";return}
- if(!window.AurionNative?.startMinecraftAssistant){$("minecraftStatus").textContent="A ponte Minecraft está disponível no APK Android.";return}
- $("minecraftPairingBox").classList.add("hidden");
- $("minecraftStatus").textContent="Verificando e carregando o modelo local…";
- window.AurionNative.startMinecraftAssistant(url);
-});
-$("minecraftStop").addEventListener("click",()=>{
- if(window.AurionNative?.stopMinecraftAssistant)window.AurionNative.stopMinecraftAssistant();
- else $("minecraftStatus").textContent="Desconexão disponível no APK Android.";
-});
-try{$("minecraftRelayUrl").value=window.AurionNative?.getMinecraftRelayUrl?.()||""}catch{}
+
 render();
 function aurionStartupCheck(){
  if(!window.AurionNative)return;
  try{
   const state=window.AurionNative.modelState();
-  if(state==="ready"){window.onAurionModelState("ready","Modelo carregado no aparelho.");return}
-  if(state==="working"||state==="downloaded"||state==="shared"){window.AurionNative.prepareLocalModel();return}
-  window.AurionNative.resumeAuthorizedModelSetup();
- }catch(e){setStatus("Não foi possível iniciar o núcleo: "+e.message,"error")}
-};
+  if(state==="ready"){window.onAurionModelState("ready","Modelo local já está carregado.");return}
+  if(state==="working"){window.onAurionModelState("working","Preparação local em andamento.");return}
+  if(state==="downloaded"||state==="shared"){window.onAurionModelState("downloaded","Modelo encontrado. Toque em Preparar / ativar modelo para iniciar o modo offline.");return}
+  if(state==="blocked"){window.onAurionModelState("blocked",window.AurionNative.localModelBlockReason());return}
+  window.onAurionModelState("missing","AURION abriu sem iniciar downloads. Configure o modo offline quando desejar.");
+
 </script>
 </body>
 </html>
