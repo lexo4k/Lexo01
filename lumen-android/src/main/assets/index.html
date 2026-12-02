@@ -125,8 +125,7 @@ function send(){
   if(mode==="online")window.AurionNative.sendOnlineMessage(text,context,requestId);
   else if(mode==="offline")window.AurionNative.sendLocalMessage(text,context,requestId);
   else if(window.AurionNative.onlineProviderReady())window.AurionNative.sendOnlineMessage(text,context,requestId);
-  else if(window.AurionNative.modelState()==="ready")window.AurionNative.sendLocalMessage(text,context,requestId);
-  else finishError(requestId,"Nenhum motor pronto. Configure uma conexão online ou prepare o modelo offline no Núcleo.");
+  else window.AurionNative.sendLocalMessage(text,context,requestId);
  }
  catch(e){finishError(requestId,"Falha ao iniciar o motor: "+e.message)}
 }
