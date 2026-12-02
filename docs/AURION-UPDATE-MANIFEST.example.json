@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "channel": "stable",
+  "app": {
+    "package_name": "com.lexo.lumen",
+    "version_name": "2.3.0",
+    "version_code": 9,
+    "minimum_supported_version_code": 8,
+    "artifact_url": "https://updates.example.invalid/aurion/2.3.0/aurion.apk",
+    "artifact_size_bytes": 0,
+    "sha256": "REPLACE_WITH_64_HEX_CHARACTERS",
+    "signature_algorithm": "Ed25519",
+    "signature": "REPLACE_WITH_BASE64_SIGNATURE"
+  },
+  "components": [
+    {
+      "id": "local-model-qwen",
+      "version": "1",
+      "artifact_url": "https://updates.example.invalid/aurion/models/model.gguf",
+      "artifact_size_bytes": 0,
+      "sha256": "REPLACE_WITH_64_HEX_CHARACTERS",
+      "signature_algorithm": "Ed25519",
+      "signature": "REPLACE_WITH_BASE64_SIGNATURE"
+    }
+  ],
+  "release_notes": "Example only. Replace all placeholder values before publishing."
+}
