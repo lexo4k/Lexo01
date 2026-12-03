@@ -62,6 +62,18 @@ internal class PersistentMemoryStore private constructor(context: Context) :
     }
 
     @Synchronized
+    fun deleteMatching(query: String): Int {
+        val terms = query.lowercase(Locale.ROOT).split(Regex("\\W+")).filter { it.length > 2 }.distinct().take(16)
+        if (terms.isEmpty()) return 0
+        val where = terms.joinToString(" AND ") { "(title LIKE ? OR content LIKE ?)" }
+        val args = terms.flatMap { listOf("%$it%", "%$it%") }.toTypedArray()
+        return writableDatabase.delete("memories", where, args)
+    }
+
+    @Synchronized
+    fun deleteAll(): Int = writableDatabase.delete("memories", null, null)
+
+    @Synchronized
     fun recent(limit: Int = 30): List<String> {
         val rows = mutableListOf<String>()
         readableDatabase.rawQuery(
