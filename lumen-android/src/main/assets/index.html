@@ -149,7 +149,7 @@ window.onAurionNativeAnswer=function(answer,failed,id){
   catch(e){answer="Falha online e offline: "+e.message}
  }
  const text=String(answer||"");decorateAiMessage(el,text);el.classList.remove("pending");el.dataset.pending="0";
- if(!failed){history.push({role:"assistant",text});persist();$("statusLine").textContent=(($("routeMode")?.value||"offline")==="online")?"Resposta gerada pelo provedor online.":"Resposta gerada no aparelho.";if(voiceOn)window.AurionNative?.speakText?.(text)}
+ if(!failed){history.push({role:"assistant",text});persist();$("statusLine").textContent=el.dataset.route==="online"?"Resposta gerada pelo provedor online.":"Resposta gerada no aparelho.";if(voiceOn)window.AurionNative?.speakText?.(text)}
  else $("statusLine").textContent="O núcleo encontrou um erro.";
  waiting=false;$("send").disabled=false;$("messages").scrollTop=$("messages").scrollHeight;
 };
