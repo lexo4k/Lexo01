@@ -321,6 +321,18 @@ class MainActivity : Activity() {
             catch (_: Exception) { "indisponível" }
         }
 
+        @JavascriptInterface fun listPersistentMemories(): String {
+            return try {
+                JSONArray(PersistentMemoryStore.get(this@MainActivity).recent(50)).toString()
+            } catch (_: Exception) { "[]" }
+        }
+
+        @JavascriptInterface fun searchPersistentMemories(query: String): String {
+            return try {
+                JSONArray(PersistentMemoryStore.get(this@MainActivity).search(query, 20)).toString()
+            } catch (_: Exception) { "[]" }
+        }
+
         @JavascriptInterface fun loadMemoryBackup() {
             localScope.launch {
                 try {
