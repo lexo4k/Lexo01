@@ -290,17 +290,34 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun saveMemoryBackup(content: String) {
             val safeContent = content.take(1_048_576)
-            localScope.launch {
+            localScope.launch(Dispatchers.IO) {
                 try {
+                    PersistentMemoryStore.get(this@MainActivity).importLegacy(safeContent)
                     artifactWriteMutex.withLock {
-                        withContext(Dispatchers.IO) {
-                            ArtifactStore.save(this@MainActivity, "aurion-memory.json", safeContent)
-                        }
+                        ArtifactStore.save(this@MainActivity, "aurion-memory.json", safeContent)
                     }
                 } catch (e: Exception) {
                     android.util.Log.w("AurionMemory", "Não foi possível atualizar a memória persistente", e)
                 }
             }
+        }
+
+        @JavascriptInterface fun recordConversationMemory(role: String, content: String) {
+            val cleanRole = if (role == "assistant") "AURION" else "Pessoa"
+            val safeContent = content.trim().take(20_000)
+            if (safeContent.isBlank()) return
+            localScope.launch(Dispatchers.IO) {
+                try {
+                    PersistentMemoryStore.get(this@MainActivity).save("conversation", "Conversa - " + cleanRole, safeContent)
+                } catch (e: Exception) {
+                    android.util.Log.w("AurionMemory", "Falha ao arquivar conversa", e)
+                }
+            }
+        }
+
+        @JavascriptInterface fun persistentMemoryCount(): String {
+            return try { PersistentMemoryStore.get(this@MainActivity).count().toString() }
+            catch (_: Exception) { "indisponível" }
         }
 
         @JavascriptInterface fun loadMemoryBackup() {
