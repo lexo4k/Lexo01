@@ -16,7 +16,7 @@ import javax.crypto.spec.GCMParameterSpec
  */
 internal object SecureTokenStore {
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
-    private const val KEY_ALIAS = "aurion.minecraft.credentials.v1"
+    private const val KEY_ALIAS = "aurion.credentials.v1"
     private const val PREFS = "aurion_secure_credentials"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val IV_LENGTH = 12

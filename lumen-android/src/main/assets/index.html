@@ -41,7 +41,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <header><div class="brand">AURION</div><div class="status"><span id="dot" class="dot"></span><span id="connection">INICIALIZANDO</span></div></header>
 <main>
  <section id="messages" aria-live="polite">
-  <div class="welcome" id="welcome"><div class="welcome-mark">A U R I O N</div><h1>Estou aqui.</h1><p>Uma conversa direta. Seu modelo roda no aparelho e suas mensagens ficam neste dispositivo.</p></div>
+  <div class="welcome" id="welcome"><div class="welcome-mark">A U R I O N</div><h1>Inteligência em operação.</h1><p>Um núcleo de inteligência com modos online e offline, memória local e capacidade de executar ferramentas autorizadas.</p></div>
  </section>
  <div id="statusLine">Verificando o núcleo local…</div>
  <section class="composer">
@@ -53,22 +53,17 @@ button{font:inherit;color:inherit;cursor:pointer}
  <section class="sheet">
   <div class="sheet-head"><h2>Núcleo AURION</h2><button class="close" id="closeSettings">×</button></div>
   <div class="statebox" id="modelStatus">Verificando modelo…</div>
+  <div class="sheet-head" style="margin-top:20px"><h2>Conexão online</h2></div>
+  <label class="note" for="routeMode">Modo de resposta</label>
+  <select id="routeMode" class="field"><option value="offline">Offline (AURION local)</option><option value="auto">Automático (local primeiro)</option><option value="online">Online (opcional)</option></select>
+  <input id="providerUrl" class="field" value="https://api.x.ai/v1/chat/completions" autocomplete="url" placeholder="Endpoint HTTPS compatível com OpenAI">
+  <input id="providerModel" class="field" value="grok-3-mini" autocomplete="off" placeholder="Modelo (ex.: grok-3-mini)">
+  <input id="providerKey" class="field" type="password" autocomplete="new-password" placeholder="Chave da API (armazenada criptografada no Android)">
+  <button class="secondary" id="saveProvider">Salvar conexão online</button>
+  <p class="note">A chave fica no Android Keystore e não é incluída no APK, no código-fonte ou no GitHub. O modo online só funciona depois de cadastrar uma chave válida do provedor.</p>
   <button class="primary" id="prepare">Preparar / ativar modelo</button>
   <button class="secondary" id="chooseModel">Importar modelo GGUF existente</button>
   <p class="note">O instalador contém o aplicativo e o motor de inferência. O modelo de linguagem é um arquivo separado, armazenado no celular. Depois de instalado, a conversa pode funcionar sem internet. A primeira transferência exige Wi-Fi e espaço livre.</p>
-  <div class="sheet-head" style="margin-top:22px"><h2>Minecraft Bedrock</h2></div>
-  <div class="statebox">AURION usa o modelo GGUF deste aparelho para gerar falas. A conexão exige um mundo em Bedrock Dedicated Server compatível. Mundo local de um jogador e Realms não recebem esta ponte.</div>
-  <label class="note" for="minecraftRelayUrl">Endereço HTTPS do relay AURION</label>
-  <input class="field" id="minecraftRelayUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://seu-relay-aurion">
-  <button class="secondary" id="minecraftConnect">Verificar modelo e gerar código de pareamento</button>
-  <div class="statebox hidden" id="minecraftPairingBox" style="margin-top:10px">
-   Código para o companion do servidor:
-   <strong class="pairing-code" id="minecraftPairingCode">--------</strong>
-   <div class="note" id="minecraftPairingExpiry">O código expira em cinco minutos.</div>
-  </div>
-  <div class="note" id="minecraftStatus">A ponte fica ativa somente enquanto AURION estiver aberto em primeiro plano.</div>
-  <button class="secondary" id="minecraftStop">Desconectar ponte Minecraft</button>
-  <p class="note">O código é de uso único. O token do servidor fica fora do add-on e é guardado pelo companion no computador/servidor BDS. O APK não contém chaves privadas.</p>
  </section>
 </div>
 <script>
@@ -92,12 +87,24 @@ function handleMemoryCommand(raw){
   if(/\b(senha|password|token secreto|cart[aã]o|cvv|c[oó]digo de acesso|chave privada)\b/i.test(fact)){addMessage("ai","Não vou guardar senhas, credenciais ou dados financeiros secretos. Posso guardar preferências e informações não sensíveis.");return true}
   if(fact.length<4||fact.length>500){addMessage("ai","Essa memória precisa ter entre 4 e 500 caracteres.");return true}
   if(memory.some(m=>m.text.toLocaleLowerCase("pt-BR")===fact.toLocaleLowerCase("pt-BR"))){addMessage("ai","Essa informação já está na minha memória.");return true}
-  memory.push({text:fact,createdAt:new Date().toISOString()});memory=memory.slice(-200);persistMemory();addMessage("ai","Memória guardada neste aparelho. Vou recuperá-la quando for relevante.");return true;
+  if(!window.AurionNative?.savePersistentMemory){addMessage("ai","Não consegui acessar o banco persistente do aparelho. A informação não foi marcada como salva.");return true}
+  const result=window.AurionNative.savePersistentMemory("Memória explícita",fact);
+  if(result==="error"){addMessage("ai","Falha ao gravar no banco persistente. A memória não foi salva.");return true}
+  memory.push({text:fact,createdAt:new Date().toISOString()});memory=memory.slice(-200);persistMemory();
+  addMessage("ai",result==="duplicate"?"Essa informação já estava registrada no banco persistente.":"Memória gravada no banco persistente deste aparelho. Vou recuperá-la quando for relevante.");return true;
  }
  const remove=text.match(/^(?:aurion[, ]*)?(?:esqueça da mem[oó]ria|apague da mem[oó]ria|remova da mem[oó]ria)\s+(.+)$/i);
- if(remove){const q=memoryTerms(remove[1]);memory=memory.filter(m=>!q.every(w=>memoryTerms(m.text).includes(w)));persistMemory();addMessage("ai","Atualizei a memória e removi as informações correspondentes.");return true}
- if(/^(?:aurion[, ]*)?(?:apague toda a mem[oó]ria|limpe minha mem[oó]ria|esqueça todas as mem[oó]rias)$/i.test(text)){memory=[];persistMemory();addMessage("ai","A memória local foi limpa.");return true}
- if(/^(?:aurion[, ]*)?(?:o que voc[eê] lembra|mostrar mem[oó]rias|minhas mem[oó]rias)$/i.test(text)){addMessage("ai",memory.length?"Memórias guardadas:\\n"+memory.map((m,i)=>(i+1)+". "+m.text).join("\\n"):"Ainda não há memórias guardadas.");return true}
+ if(remove){const q=memoryTerms(remove[1]);memory=memory.filter(m=>!q.every(w=>memoryTerms(m.text).includes(w)));const removed=window.AurionNative?.deletePersistentMemories?.(remove[1])||"0";persistMemory();addMessage("ai","Registros removidos da memória persistente: "+removed+".");return true}
+ if(/^(?:aurion[, ]*)?(?:apague toda a mem[oó]ria|limpe minha mem[oó]ria|esqueça todas as mem[oó]rias)$/i.test(text)){memory=[];persistMemory();const removed=window.AurionNative?.clearPersistentMemories?.()||"0";addMessage("ai","Memória persistente limpa. Registros removidos: "+removed+".");return true}
+ const recall=text.match(/^(?:aurion[, ]*)?(?:o que (?:voc[eê])? lembra sobre|o que sabe sobre|busque na mem[oó]ria sobre)\s+(.+)$/i);
+ if(recall){
+  let found=[];try{found=JSON.parse(window.AurionNative?.searchPersistentMemories?.(recall[1])||"[]")}catch{}
+  addMessage("ai",found.length?"Encontrei na memória persistente:\\n"+found.join("\\n"):"Não encontrei registros sobre esse assunto na memória persistente.");return true;
+ }
+ if(/^(?:aurion[, ]*)?(?:o que voc[eê] lembra|mostrar mem[oó]rias|minhas mem[oó]rias)$/i.test(text)){
+  let found=[];try{found=JSON.parse(window.AurionNative?.listPersistentMemories?.()||"[]")}catch{}
+  addMessage("ai",found.length?"Memórias persistentes recentes (o banco mantém os registros anteriores):\\n"+found.join("\\n"):"Ainda não há memórias guardadas.");return true;
+ }
  return false;
 }
 function addMessage(role,text,pending=false){
@@ -119,20 +126,43 @@ function send(){
  if(handleMemoryCommand(text)){input.value="";input.style.height="42px";return}
  if(!window.AurionNative){setStatus("O motor nativo está disponível no aplicativo Android.","error");return}
  input.value="";input.style.height="42px";
- history.push({role:"user",text});persist();addMessage("user",text);
+ history.push({role:"user",text});persist();window.AurionNative?.recordConversationMemory?.("user",text);addMessage("user",text);
  const requestId="r"+Date.now()+Math.random().toString(16).slice(2);
  const pending=addMessage("ai","AURION está pensando…",true);
- pending.dataset.request=requestId;waiting=true;$("send").disabled=true;
- $("statusLine").textContent="Gerando resposta no modelo local…";
+ pending.dataset.request=requestId;waiting=true;$("send").disabled=true;pending._watchdog=setTimeout(()=>{if(pending.dataset.pending!=="1")return;pending.dataset.timedOut="1";pending.classList.remove("pending");pending.dataset.pending="0";decorateAiMessage(pending,"O AURION ainda não concluiu esta solicitação após 90 segundos. A interface foi liberada, mas o motor local pode continuar ocupado. Se não houver resposta, feche e reabra o aplicativo; a conversa foi preservada.");waiting=false;$("send").disabled=false;$("statusLine").textContent="Tempo limite de interface atingido. O motor pode continuar processando.";},90000);
+ $("statusLine").textContent="Núcleo local AURION processando…";
  const recalled=relevantMemories(text);const conversation=history.slice(-12,-1).map(m=>(m.role==="user"?"Pessoa: ":"AURION: ")+m.text).join("\n");const context=(conversation+"\nMEMÓRIAS PERSISTENTES RELEVANTES (fatos salvos explicitamente pela pessoa):\n"+recalled.map(x=>"- "+x).join("\n")).slice(-5000);
- try{window.AurionNative.sendLocalMessage(text,context,requestId)}
+ try{
+  const mode=$("routeMode")?.value||"auto";
+  pending.dataset.route=(mode==="online"||(mode==="auto"&&window.AurionNative.onlineProviderReady?.()))?"online":"offline";
+  pending.dataset.autoFallback=mode==="auto"?"0":"disabled";
+  pending._aurionContext=context;pending._aurionPrompt=text;
+  if(pending.dataset.route==="online")window.AurionNative.sendOnlineMessage(text,context,requestId);
+  else window.AurionNative.sendLocalMessage(text,context,requestId);
+ }
  catch(e){finishError(requestId,"Falha ao iniciar o motor: "+e.message)}
 }
 function finishError(id,text){const el=[...$("messages").children].find(n=>n.dataset.request===id);if(el){decorateAiMessage(el,text);el.classList.remove("pending");el.dataset.pending="0"}waiting=false;$("send").disabled=false;$("statusLine").textContent=text}
+window.onAurionNativeChunk=function(delta,id){
+ const el=[...$("messages").children].find(n=>n.dataset.request===id);
+ if(!el)return;
+ const previous=el.dataset.streamText||"";
+ el.dataset.streamText=previous+String(delta||"");
+ el.textContent=el.dataset.streamText;
+ $("messages").scrollTop=$("messages").scrollHeight;
+};
 window.onAurionNativeAnswer=function(answer,failed,id){
  const el=[...$("messages").children].find(n=>n.dataset.request===id);if(!el)return;
+ if(el._watchdog)clearTimeout(el._watchdog);
+ if(failed&&el.dataset.route==="online"&&el.dataset.autoFallback==="0"){
+  el.dataset.autoFallback="1";el.dataset.route="offline";el.dataset.streamText="";
+  el.textContent="Conexão online indisponível. Tentando o núcleo local…";
+  $("statusLine").textContent="Alternando automaticamente para o modo offline.";
+  try{window.AurionNative.sendLocalMessage(el._aurionPrompt||"",el._aurionContext||"",id);return}
+  catch(e){answer="Falha online e offline: "+e.message}
+ }
  const text=String(answer||"");decorateAiMessage(el,text);el.classList.remove("pending");el.dataset.pending="0";
- if(!failed){history.push({role:"assistant",text});persist();$("statusLine").textContent="Resposta gerada localmente.";if(voiceOn)window.AurionNative?.speakText?.(text)}
+ if(!failed){history.push({role:"assistant",text});persist();window.AurionNative?.recordConversationMemory?.("assistant",text);$("statusLine").textContent=el.dataset.route==="online"?"Resposta gerada pelo provedor online.":"Resposta gerada no aparelho.";if(voiceOn)window.AurionNative?.speakText?.(text)}
  else $("statusLine").textContent="O núcleo encontrou um erro.";
  waiting=false;$("send").disabled=false;$("messages").scrollTop=$("messages").scrollHeight;
 };
@@ -149,8 +179,7 @@ window.onAurionVoiceResult=function(text,error){
  if(text){$("message").value=voiceOn?text:($("message").value+" "+text).trim();resizeInput();if(voiceOn)send();else $("message").focus()}
 };
 window.onAurionMemoryBackup=function(serialized){
- if(memory.length)return;
- try{const restored=JSON.parse(serialized);if(!Array.isArray(restored))return;memory=restored.filter(m=>m&&typeof m.text==="string"&&m.text.length<=500).slice(-200);localStorage.setItem("aurion_memory_v1",JSON.stringify(memory));$("statusLine").textContent="Memória persistente recuperada: "+memory.length+" registros."}catch(e){$("statusLine").textContent="O arquivo de memória existe, mas não pôde ser lido."}
+ try{const restored=JSON.parse(serialized);if(!Array.isArray(restored))return;if(!memory.length){memory=restored.filter(m=>m&&typeof m.text==="string"&&m.text.length<=500).slice(-200);localStorage.setItem("aurion_memory_v1",JSON.stringify(memory));}window.AurionNative?.saveMemoryBackup?.(serialized);$("statusLine").textContent="Memória antiga importada para o banco persistente; "+(window.AurionNative?.persistentMemoryCount?.()||memory.length)+" registros totais."}catch(e){$("statusLine").textContent="O arquivo de memória existe, mas não pôde ser lido."}
 };
 window.onAurionConversationBackup=function(serialized){
  if(history.length)return;
@@ -160,16 +189,8 @@ window.onAurionConversationBackup=function(serialized){
  }catch(e){$("statusLine").textContent="O backup de conversa existe, mas não pôde ser lido."}
 };
 window.onAurionArtifactSaved=function(ok,message){$("statusLine").textContent=message||(ok?"Arquivo salvo.":"Falha ao salvar arquivo.")};
-window.onMinecraftPairingStarted=function(code,expiresIn){
- $("minecraftPairingCode").textContent=String(code||"--------");
- $("minecraftPairingExpiry").textContent="Código de uso único. Expira em "+Math.max(1,Math.ceil(Number(expiresIn||300)/60))+" min. Digite-o no companion BDS.";
- $("minecraftPairingBox").classList.remove("hidden");
- $("minecraftStatus").textContent="Modelo local carregado. Aguardando o companion do servidor concluir o pareamento.";
-};
-window.onMinecraftStatus=function(message){
- $("statusLine").textContent=message||"";
- $("minecraftStatus").textContent=message||"";
-};
+
+
 function resizeInput(){const el=$("message");el.style.height="42px";el.style.height=Math.min(el.scrollHeight,130)+"px"}
 $("send").addEventListener("click",send);
 $("message").addEventListener("input",resizeInput);
@@ -177,34 +198,34 @@ $("message").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.p
 $("voice").addEventListener("click",()=>{if(window.AurionNative&&window.AurionNative.startVoiceRecognition)window.AurionNative.startVoiceRecognition();else $("statusLine").textContent="Voz disponível no aplicativo Android."});
 $("liveVoice").addEventListener("click",()=>{voiceOn=!voiceOn;$("liveVoice").textContent="Conversa ao vivo: "+(voiceOn?"ligada":"desligada");if(voiceOn){window.AurionNative?.startLiveConversation?.();}else{window.AurionNative?.stopLiveConversation?.();window.AurionNative?.stopSpeaking?.()}});
 $("stopVoice").addEventListener("click",()=>{voiceOn=false;$("liveVoice").textContent="Conversa ao vivo: desligada";if(window.AurionNative&&window.AurionNative.stopSpeaking)window.AurionNative.stopSpeaking();if(window.AurionNative&&window.AurionNative.stopLiveConversation)window.AurionNative.stopLiveConversation()});
-$("memoryButton").addEventListener("click",()=>{$("statusLine").textContent=""+memory.length+" memórias salvas. Diga: ‘lembre que ...’ para guardar, ‘minhas memórias’ para listar ou ‘apague toda a memória’ para limpar."});
+$("memoryButton").addEventListener("click",()=>{const count=window.AurionNative?.persistentMemoryCount?.()||memory.length;$("statusLine").textContent=""+count+" registros na memória persistente do aparelho. Diga: ‘lembre que ...’ para guardar, ‘minhas memórias’ para listar ou ‘apague toda a memória’ para limpar."});
 $("coreButton").addEventListener("click",openSettings);$("closeSettings").addEventListener("click",closeSettings);
 $("settings").addEventListener("click",e=>{if(e.target===$("settings"))closeSettings()});
 $("prepare").addEventListener("click",()=>{if(window.AurionNative)window.AurionNative.confirmModelDownload();else setStatus("Abra a versão Android para preparar o modelo.","error")});
 $("chooseModel").addEventListener("click",()=>{if(window.AurionNative)window.AurionNative.chooseDownloadedModel();else setStatus("Importação disponível no Android.","error")});
-$("minecraftConnect").addEventListener("click",()=>{
- const url=$("minecraftRelayUrl").value.trim();
- if(!url.startsWith("https://")){$("minecraftStatus").textContent="Informe uma URL HTTPS válida do relay.";return}
- if(!window.AurionNative?.startMinecraftAssistant){$("minecraftStatus").textContent="A ponte Minecraft está disponível no APK Android.";return}
- $("minecraftPairingBox").classList.add("hidden");
- $("minecraftStatus").textContent="Verificando e carregando o modelo local…";
- window.AurionNative.startMinecraftAssistant(url);
+
+$("saveProvider").addEventListener("click",()=>{
+ const url=$("providerUrl").value.trim(),model=$("providerModel").value.trim(),key=$("providerKey").value.trim();
+ if(!window.AurionNative){setStatus("Configuração disponível no Android.","error");return}
+ if(!url.startsWith("https://")||!model||!key){setStatus("Informe endpoint HTTPS, modelo e chave da API.","error");return}
+ window.AurionNative.configureOnlineProvider(url,model,key);
+ $("providerKey").value="";
+ setStatus("Configuração online salva com criptografia no Android.","ready");
 });
-$("minecraftStop").addEventListener("click",()=>{
- if(window.AurionNative?.stopMinecraftAssistant)window.AurionNative.stopMinecraftAssistant();
- else $("minecraftStatus").textContent="Desconexão disponível no APK Android.";
-});
-try{$("minecraftRelayUrl").value=window.AurionNative?.getMinecraftRelayUrl?.()||""}catch{}
+try{$("routeMode").value=localStorage.getItem("aurion_route_mode")||"auto";$("routeMode").addEventListener("change",e=>localStorage.setItem("aurion_route_mode",e.target.value))}catch{}
 render();
 function aurionStartupCheck(){
  if(!window.AurionNative)return;
  try{
   const state=window.AurionNative.modelState();
-  if(state==="ready"){window.onAurionModelState("ready","Modelo carregado no aparelho.");return}
-  if(state==="working"||state==="downloaded"||state==="shared"){window.AurionNative.prepareLocalModel();return}
-  window.AurionNative.resumeAuthorizedModelSetup();
- }catch(e){setStatus("Não foi possível iniciar o núcleo: "+e.message,"error")}
-};
+  if(state==="ready"){window.onAurionModelState("ready","Modelo local já está carregado.");return}
+  if(state==="working"){window.onAurionModelState("working","Preparação local em andamento.");return}
+  if(state==="downloaded"||state==="shared"){window.onAurionModelState("downloaded","Modelo encontrado. Toque em Preparar / ativar modelo para iniciar o modo offline.");return}
+  if(state==="blocked"){window.onAurionModelState("blocked",window.AurionNative.localModelBlockReason());return}
+  window.onAurionModelState("missing","AURION abriu sem iniciar downloads. Configure o modo offline quando desejar.");
+ }catch(e){setStatus("Falha ao verificar o núcleo: "+e.message,"error")}
+}
+
 </script>
 </body>
 </html>
