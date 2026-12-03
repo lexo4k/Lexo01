@@ -90,7 +90,7 @@ function handleMemoryCommand(raw){
   memory.push({text:fact,createdAt:new Date().toISOString()});memory=memory.slice(-200);persistMemory();addMessage("ai","Memória guardada neste aparelho. Vou recuperá-la quando for relevante.");return true;
  }
  const remove=text.match(/^(?:aurion[, ]*)?(?:esqueça da mem[oó]ria|apague da mem[oó]ria|remova da mem[oó]ria)\s+(.+)$/i);
- if(remove){const q=memoryTerms(remove[1]);memory=memory.filter(m=>!q.every(w=>memoryTerms(m.text).includes(w)));persistMemory();const removed=window.AurionNative?.deletePersistentMemories?.(remove[1])||"0";addMessage("ai","Registros removidos da memória persistente: "+removed+".");return true}
+ if(remove){const q=memoryTerms(remove[1]);memory=memory.filter(m=>!q.every(w=>memoryTerms(m.text).includes(w)));const removed=window.AurionNative?.deletePersistentMemories?.(remove[1])||"0";persistMemory();addMessage("ai","Registros removidos da memória persistente: "+removed+".");return true}
  if(/^(?:aurion[, ]*)?(?:apague toda a mem[oó]ria|limpe minha mem[oó]ria|esqueça todas as mem[oó]rias)$/i.test(text)){memory=[];persistMemory();const removed=window.AurionNative?.clearPersistentMemories?.()||"0";addMessage("ai","Memória persistente limpa. Registros removidos: "+removed+".");return true}
  const recall=text.match(/^(?:aurion[, ]*)?(?:o que (?:voc[eê])? lembra sobre|o que sabe sobre|busque na mem[oó]ria sobre)\s+(.+)$/i);
  if(recall){
@@ -175,8 +175,7 @@ window.onAurionVoiceResult=function(text,error){
  if(text){$("message").value=voiceOn?text:($("message").value+" "+text).trim();resizeInput();if(voiceOn)send();else $("message").focus()}
 };
 window.onAurionMemoryBackup=function(serialized){
- if(memory.length)return;
- try{const restored=JSON.parse(serialized);if(!Array.isArray(restored))return;memory=restored.filter(m=>m&&typeof m.text==="string"&&m.text.length<=500).slice(-200);localStorage.setItem("aurion_memory_v1",JSON.stringify(memory));window.AurionNative?.saveMemoryBackup?.(serialized);$("statusLine").textContent="Memória persistente recuperada: "+memory.length+" registros."}catch(e){$("statusLine").textContent="O arquivo de memória existe, mas não pôde ser lido."}
+ try{const restored=JSON.parse(serialized);if(!Array.isArray(restored))return;if(!memory.length){memory=restored.filter(m=>m&&typeof m.text==="string"&&m.text.length<=500).slice(-200);localStorage.setItem("aurion_memory_v1",JSON.stringify(memory));}window.AurionNative?.saveMemoryBackup?.(serialized);$("statusLine").textContent="Memória antiga importada para o banco persistente; "+(window.AurionNative?.persistentMemoryCount?.()||memory.length)+" registros totais."}catch(e){$("statusLine").textContent="O arquivo de memória existe, mas não pôde ser lido."}
 };
 window.onAurionConversationBackup=function(serialized){
  if(history.length)return;
