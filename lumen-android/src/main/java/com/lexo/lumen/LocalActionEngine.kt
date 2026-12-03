@@ -105,8 +105,12 @@ internal object LocalActionEngine {
 
     fun relevantMemories(context: Context, query: String, limit: Int = 8): String {
         val store = PersistentMemoryStore.get(context)
-        val legacy = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("memories", "[]")
-        if (!legacy.isNullOrBlank() && legacy != "[]") store.importLegacy(legacy)
+        val memoryPrefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val legacy = memoryPrefs.getString("memories", "[]")
+        if (!memoryPrefs.getBoolean("legacy_memory_imported_v1", false)) {
+            if (!legacy.isNullOrBlank() && legacy != "[]") store.importLegacy(legacy)
+            memoryPrefs.edit().putBoolean("legacy_memory_imported_v1", true).apply()
+        }
         val durable = store.search(query, limit).joinToString("\n")
         if (durable.isNotBlank()) return durable.take(8000)
         val terms = query.lowercase(Locale.ROOT).split(Regex("\\W+")).filter { it.length > 2 }.toSet()
