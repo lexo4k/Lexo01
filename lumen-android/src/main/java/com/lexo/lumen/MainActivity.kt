@@ -1006,7 +1006,6 @@ class MainActivity : Activity() {
                         val currentQuestion = "OBJETIVO ATUAL:\\n" + prompt
                         val result = withContext(Dispatchers.IO) {
                             var agentInput = currentQuestion
-                            var finalResult: LlamaResult? = null
                             repeat(3) { iteration ->
                                 val generated = Llama.complete(
                                     active,
@@ -1017,7 +1016,6 @@ class MainActivity : Activity() {
                                 val generatedText = generated.text.trim()
                                 val toolCall = LocalActionEngine.parseToolCall(generatedText)
                                 if (toolCall == null) {
-                                    finalResult = generated
                                     return@withContext generated
                                 }
                                 val toolResult = try {
@@ -1026,7 +1024,6 @@ class MainActivity : Activity() {
                                     "ERRO DA FERRAMENTA: ${toolError.message ?: "falha não especificada"}"
                                 }
                                 agentInput += "\\n\\nCHAMADA DE FERRAMENTA ${iteration + 1}: ${toolCall.name}\\nRESULTADO VERIFICÁVEL: ${toolResult}\\nContinue o trabalho usando esse resultado. Se já terminou, responda em texto normal."
-                                finalResult = generated
                             }
                             val last = Llama.complete(
                                 active,
