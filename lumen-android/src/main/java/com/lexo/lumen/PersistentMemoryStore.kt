@@ -34,7 +34,7 @@ internal class PersistentMemoryStore private constructor(context: Context) :
         val cleanTitle = title.trim().take(240).ifBlank { kind }
         val cleanContent = content.trim().take(100_000)
         require(cleanContent.isNotBlank()) { "A memória precisa ter conteúdo." }
-        val fingerprint = sha256("$kind\u0000\${cleanTitle.lowercase(Locale.ROOT)}\u0000\${cleanContent.lowercase(Locale.ROOT)}")
+        val fingerprint = sha256(kind + "\u0000" + cleanTitle.lowercase(Locale.ROOT) + "\u0000" + cleanContent.lowercase(Locale.ROOT))
         val values = ContentValues().apply {
             put("kind", kind.take(32)); put("title", cleanTitle); put("content", cleanContent)
             put("fingerprint", fingerprint); put("created_at", now())
@@ -44,7 +44,7 @@ internal class PersistentMemoryStore private constructor(context: Context) :
 
     @Synchronized
     fun search(query: String, limit: Int = 12): List<String> {
-        val terms = query.lowercase(Locale.ROOT).split(Regex("\\\\W+")).filter { it.length > 2 }.distinct().take(16)
+        val terms = query.lowercase(Locale.ROOT).split(Regex("\\W+")).filter { it.length > 2 }.distinct().take(16)
         if (terms.isEmpty()) return emptyList()
         val clauses = terms.joinToString(" OR ") { "(title LIKE ? OR content LIKE ?)" }
         val args = terms.flatMap { listOf("%$it%", "%$it%") }.toTypedArray()
