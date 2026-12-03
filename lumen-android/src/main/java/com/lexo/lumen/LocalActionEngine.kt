@@ -51,7 +51,7 @@ internal object LocalActionEngine {
                     if (score > 0) score to item else null
                 }.sortedByDescending { it.first }.take(8)
                 if (matches.isEmpty()) "Nenhuma memória local correspondeu à busca."
-                else matches.joinToString("\\n") { (_, item) -> "- ${item.optString("title")}: ${item.optString("content")}" }
+                else matches.joinToString("\n") { (_, item) -> "- ${item.optString("title")}: ${item.optString("content")}" }
             }
             "task.create" -> {
                 val title = call.arguments.optString("title").trim().take(180)
@@ -69,7 +69,7 @@ internal object LocalActionEngine {
                 val selected = (0 until tasks.length()).map { tasks.getJSONObject(it) }
                     .filter { !openOnly || it.optString("status") == "open" }.takeLast(50)
                 if (selected.isEmpty()) "Não há tarefas registradas."
-                else selected.joinToString("\\n") { "- [${it.optString("id")}] ${it.optString("title")} — ${it.optString("status")}" }
+                else selected.joinToString("\n") { "- [${it.optString("id")}] ${it.optString("title")} — ${it.optString("status")}" }
             }
             "task.complete" -> {
                 val id = call.arguments.optString("id").trim()
@@ -127,7 +127,7 @@ internal object LocalActionEngine {
             val score = terms.count { searchable.contains(it) }
             if (score > 0) Triple(score, title, content) else null
         }.sortedByDescending { it.first }.take(limit)
-            .joinToString("\\n") { "- ${it.second}: ${it.third}" }
+            .joinToString("\n") { "- ${it.second}: ${it.third}" }
             .take(4000)
     }
 
