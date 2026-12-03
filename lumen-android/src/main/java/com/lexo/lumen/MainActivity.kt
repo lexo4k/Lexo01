@@ -288,11 +288,27 @@ class MainActivity : Activity() {
             }
         }
 
+        @JavascriptInterface fun savePersistentMemory(title: String, content: String): String {
+            return try {
+                val clean = content.trim().take(100_000)
+                require(clean.isNotBlank()) { "A memória está vazia." }
+                val saved = PersistentMemoryStore.get(this@MainActivity).save("fact", title.trim().take(240), clean)
+                if (saved) "saved" else "duplicate"
+            } catch (e: Exception) {
+                android.util.Log.w("AurionMemory", "Falha ao gravar memória explícita", e)
+                "error"
+            }
+        }
+
         @JavascriptInterface fun saveMemoryBackup(content: String) {
             val safeContent = content.take(1_048_576)
             localScope.launch(Dispatchers.IO) {
                 try {
-                    PersistentMemoryStore.get(this@MainActivity).importLegacy(safeContent)
+                    val prefs = getSharedPreferences("aurion_agent_state", MODE_PRIVATE)
+                    if (!prefs.getBoolean("legacy_memory_imported_v1", false)) {
+                        PersistentMemoryStore.get(this@MainActivity).importLegacy(safeContent)
+                        prefs.edit().putBoolean("legacy_memory_imported_v1", true).apply()
+                    }
                     artifactWriteMutex.withLock {
                         ArtifactStore.save(this@MainActivity, "aurion-memory.json", safeContent)
                     }
