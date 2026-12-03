@@ -62,6 +62,18 @@ internal class PersistentMemoryStore private constructor(context: Context) :
     }
 
     @Synchronized
+    fun recent(limit: Int = 30): List<String> {
+        val rows = mutableListOf<String>()
+        readableDatabase.rawQuery(
+            "SELECT title, content FROM memories ORDER BY id DESC LIMIT ?",
+            arrayOf(limit.coerceIn(1, 100).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) rows += "- " + cursor.getString(0) + ": " + cursor.getString(1)
+        }
+        return rows
+    }
+
+    @Synchronized
     fun count(): Long = readableDatabase.rawQuery("SELECT COUNT(*) FROM memories", null).use {
         if (it.moveToFirst()) it.getLong(0) else 0L
     }
