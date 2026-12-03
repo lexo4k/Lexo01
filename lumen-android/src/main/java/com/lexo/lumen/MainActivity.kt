@@ -990,7 +990,11 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun sendLocalMessage(prompt: String, history: String, requestId: String) {
             localScope.launch {
-                inferenceMutex.withLock {
+                if (!inferenceMutex.tryLock()) {
+                    notifyAnswer("O motor local ainda está ocupado com uma solicitação anterior. O AURION não vai deixar esta nova mensagem presa na fila. Aguarde o processo anterior terminar ou reinicie o aplicativo se ele travou.", true, requestId)
+                    return@launch
+                }
+                try {
                     try {
                         val active = localModel
                         if (active == null) {
@@ -998,11 +1002,11 @@ class MainActivity : Activity() {
                             if (localReply != null) {
                                 android.util.Log.i("AurionOfflineCore", "Intent local atendida: ${localReply.intent}")
                                 notifyAnswer(localReply.text, false, requestId)
-                                return@withLock
+                                return@launch
                             }
                             throw IllegalStateException("O núcleo próprio está ativo, mas esta solicitação exige o modelo generativo offline. Instale e prepare um GGUF em Núcleo. Nenhuma API externa é necessária para usar o núcleo básico.")
                         }
-                        val relevantMemories = LocalActionEngine.relevantMemories(this@MainActivity, prompt)
+                        val relevantMemories = withContext(Dispatchers.IO) { LocalActionEngine.relevantMemories(this@MainActivity, prompt) }
                         val system = """
                             Você é AURION: um sistema de inteligência artificial de propósito geral, não um chatbot de respostas prontas.
                             IDENTIDADE OPERACIONAL: compreenda objetivos, mantenha continuidade, investigue problemas, raciocine, planeje e conclua trabalho verificável. Seja proativo dentro das ferramentas realmente disponíveis. Não alegue consciência, onisciência ou capacidades que não possui.
@@ -1071,6 +1075,8 @@ class MainActivity : Activity() {
                     } catch (e: Exception) {
                         notifyAnswer("A IA local encontrou um erro: ${e.message ?: "falha de inferência"}", true, requestId)
                     }
+                } finally {
+                    inferenceMutex.unlock()
                 }
             }
         }
