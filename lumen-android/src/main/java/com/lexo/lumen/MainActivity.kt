@@ -333,6 +333,16 @@ class MainActivity : Activity() {
             } catch (_: Exception) { "[]" }
         }
 
+        @JavascriptInterface fun deletePersistentMemories(query: String): String {
+            return try { PersistentMemoryStore.get(this@MainActivity).deleteMatching(query).toString() }
+            catch (_: Exception) { "0" }
+        }
+
+        @JavascriptInterface fun clearPersistentMemories(): String {
+            return try { PersistentMemoryStore.get(this@MainActivity).deleteAll().toString() }
+            catch (_: Exception) { "0" }
+        }
+
         @JavascriptInterface fun loadMemoryBackup() {
             localScope.launch {
                 try {
