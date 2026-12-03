@@ -1105,6 +1105,17 @@ class MainActivity : Activity() {
         return null
     }
 
+    private fun effectiveContextSize(): Int {
+        val memory = ActivityManager.MemoryInfo()
+        (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+        val preferred = selectedProfile().contextSize
+        return when {
+            memory.availMem < 1_600_000_000L -> minOf(preferred, 512)
+            memory.availMem < 2_200_000_000L -> minOf(preferred, 1024)
+            else -> preferred
+        }
+    }
+
     private suspend fun loadLocalModel(): LlamaModel = modelLoadMutex.withLock {
         localModel?.let { return@withLock it }
         if (!modelFile.exists() || modelFile.length() < selectedProfile().minBytes) {
@@ -1118,12 +1129,12 @@ class MainActivity : Activity() {
             val loaded = withContext(Dispatchers.IO) {
                 Llama.loadModel(
                     modelPath = modelFile.absolutePath,
-                    config = LlamaConfig(contextSize = selectedProfile().contextSize, threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4))
+                    config = LlamaConfig(contextSize = effectiveContextSize(), threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 3))
                 )
             }
             localModel = loaded
             modelBusy = false
-            notifyModel("ready", "${selectedProfile().name} pronto no aparelho. Contexto configurado: ${selectedProfile().contextSize} tokens. As conversas podem funcionar sem servidor.")
+            notifyModel("ready", "${selectedProfile().name} pronto no aparelho. Contexto adaptado à memória disponível: ${effectiveContextSize()} tokens. As conversas podem funcionar sem servidor.")
             loaded
         } catch (e: LinkageError) {
             modelBusy = false
