@@ -114,10 +114,10 @@ function send(){
  if(handleMemoryCommand(text)){input.value="";input.style.height="42px";return}
  if(!window.AurionNative){setStatus("O motor nativo está disponível no aplicativo Android.","error");return}
  input.value="";input.style.height="42px";
- history.push({role:"user",text});persist();addMessage("user",text);
+ history.push({role:"user",text});persist();window.AurionNative?.recordConversationMemory?.("user",text);addMessage("user",text);
  const requestId="r"+Date.now()+Math.random().toString(16).slice(2);
  const pending=addMessage("ai","AURION está pensando…",true);
- pending.dataset.request=requestId;waiting=true;$("send").disabled=true;
+ pending.dataset.request=requestId;waiting=true;$("send").disabled=true;pending._watchdog=setTimeout(()=>{if(pending.dataset.pending!=="1")return;pending.dataset.timedOut="1";pending.classList.remove("pending");pending.dataset.pending="0";decorateAiMessage(pending,"O AURION não concluiu esta solicitação em 90 segundos. O processamento pode ter travado no motor local. Você já pode tentar novamente; esta conversa foi preservada.");waiting=false;$("send").disabled=false;$("statusLine").textContent="Tempo limite atingido. A conversa foi salva; tente novamente ou verifique o modelo.";},90000);
  $("statusLine").textContent="Núcleo local AURION processando…";
  const recalled=relevantMemories(text);const conversation=history.slice(-12,-1).map(m=>(m.role==="user"?"Pessoa: ":"AURION: ")+m.text).join("\n");const context=(conversation+"\nMEMÓRIAS PERSISTENTES RELEVANTES (fatos salvos explicitamente pela pessoa):\n"+recalled.map(x=>"- "+x).join("\n")).slice(-5000);
  try{
@@ -140,7 +140,8 @@ window.onAurionNativeChunk=function(delta,id){
  $("messages").scrollTop=$("messages").scrollHeight;
 };
 window.onAurionNativeAnswer=function(answer,failed,id){
- const el=[...$("messages").children].find(n=>n.dataset.request===id);if(!el)return;
+ const el=[...$("messages").children].find(n=>n.dataset.request===id);if(!el||el.dataset.timedOut==="1")return;
+ if(el._watchdog)clearTimeout(el._watchdog);
  if(failed&&el.dataset.route==="online"&&el.dataset.autoFallback==="0"){
   el.dataset.autoFallback="1";el.dataset.route="offline";el.dataset.streamText="";
   el.textContent="Conexão online indisponível. Tentando o núcleo local…";
@@ -149,7 +150,7 @@ window.onAurionNativeAnswer=function(answer,failed,id){
   catch(e){answer="Falha online e offline: "+e.message}
  }
  const text=String(answer||"");decorateAiMessage(el,text);el.classList.remove("pending");el.dataset.pending="0";
- if(!failed){history.push({role:"assistant",text});persist();$("statusLine").textContent=el.dataset.route==="online"?"Resposta gerada pelo provedor online.":"Resposta gerada no aparelho.";if(voiceOn)window.AurionNative?.speakText?.(text)}
+ if(!failed){history.push({role:"assistant",text});persist();window.AurionNative?.recordConversationMemory?.("assistant",text);$("statusLine").textContent=el.dataset.route==="online"?"Resposta gerada pelo provedor online.":"Resposta gerada no aparelho.";if(voiceOn)window.AurionNative?.speakText?.(text)}
  else $("statusLine").textContent="O núcleo encontrou um erro.";
  waiting=false;$("send").disabled=false;$("messages").scrollTop=$("messages").scrollHeight;
 };
@@ -167,7 +168,7 @@ window.onAurionVoiceResult=function(text,error){
 };
 window.onAurionMemoryBackup=function(serialized){
  if(memory.length)return;
- try{const restored=JSON.parse(serialized);if(!Array.isArray(restored))return;memory=restored.filter(m=>m&&typeof m.text==="string"&&m.text.length<=500).slice(-200);localStorage.setItem("aurion_memory_v1",JSON.stringify(memory));$("statusLine").textContent="Memória persistente recuperada: "+memory.length+" registros."}catch(e){$("statusLine").textContent="O arquivo de memória existe, mas não pôde ser lido."}
+ try{const restored=JSON.parse(serialized);if(!Array.isArray(restored))return;memory=restored.filter(m=>m&&typeof m.text==="string"&&m.text.length<=500).slice(-200);localStorage.setItem("aurion_memory_v1",JSON.stringify(memory));window.AurionNative?.saveMemoryBackup?.(serialized);$("statusLine").textContent="Memória persistente recuperada: "+memory.length+" registros."}catch(e){$("statusLine").textContent="O arquivo de memória existe, mas não pôde ser lido."}
 };
 window.onAurionConversationBackup=function(serialized){
  if(history.length)return;
@@ -186,7 +187,7 @@ $("message").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.p
 $("voice").addEventListener("click",()=>{if(window.AurionNative&&window.AurionNative.startVoiceRecognition)window.AurionNative.startVoiceRecognition();else $("statusLine").textContent="Voz disponível no aplicativo Android."});
 $("liveVoice").addEventListener("click",()=>{voiceOn=!voiceOn;$("liveVoice").textContent="Conversa ao vivo: "+(voiceOn?"ligada":"desligada");if(voiceOn){window.AurionNative?.startLiveConversation?.();}else{window.AurionNative?.stopLiveConversation?.();window.AurionNative?.stopSpeaking?.()}});
 $("stopVoice").addEventListener("click",()=>{voiceOn=false;$("liveVoice").textContent="Conversa ao vivo: desligada";if(window.AurionNative&&window.AurionNative.stopSpeaking)window.AurionNative.stopSpeaking();if(window.AurionNative&&window.AurionNative.stopLiveConversation)window.AurionNative.stopLiveConversation()});
-$("memoryButton").addEventListener("click",()=>{$("statusLine").textContent=""+memory.length+" memórias salvas. Diga: ‘lembre que ...’ para guardar, ‘minhas memórias’ para listar ou ‘apague toda a memória’ para limpar."});
+$("memoryButton").addEventListener("click",()=>{const count=window.AurionNative?.persistentMemoryCount?.()||memory.length;$("statusLine").textContent=""+count+" registros na memória persistente do aparelho. Diga: ‘lembre que ...’ para guardar, ‘minhas memórias’ para listar ou ‘apague toda a memória’ para limpar."});
 $("coreButton").addEventListener("click",openSettings);$("closeSettings").addEventListener("click",closeSettings);
 $("settings").addEventListener("click",e=>{if(e.target===$("settings"))closeSettings()});
 $("prepare").addEventListener("click",()=>{if(window.AurionNative)window.AurionNative.confirmModelDownload();else setStatus("Abra a versão Android para preparar o modelo.","error")});
