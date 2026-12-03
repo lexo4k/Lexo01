@@ -31,7 +31,7 @@ internal object LocalActionEngine {
                 require(content.isNotBlank()) { "A memória precisa ter conteúdo." }
                 val records = read(prefs.getString("memories", "[]"))
                 val fingerprint = content.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
-                if (records.any { it.optString("content").lowercase(Locale.ROOT).replace(Regex("\\s+"), " ") == fingerprint }) {
+                if ((0 until records.length()).any { i -> records.optJSONObject(i)?.optString("content")?.lowercase(Locale.ROOT)?.replace(Regex("\\s+"), " ") == fingerprint }) {
                     "Essa memória já estava registrada."
                 } else {
                     records.put(JSONObject().put("id", UUID.randomUUID().toString()).put("title", title).put("content", content).put("created_at", now()))
@@ -43,7 +43,9 @@ internal object LocalActionEngine {
                 val query = call.arguments.optString("query").trim().lowercase(Locale.ROOT)
                 require(query.isNotBlank()) { "Informe o que deseja recuperar." }
                 val terms = query.split(Regex("\\W+")).filter { it.length > 1 }.toSet()
-                val matches = read(prefs.getString("memories", "[]")).mapNotNull { item ->
+                val memoryRecords = read(prefs.getString("memories", "[]"))
+                val matches = (0 until memoryRecords.length()).mapNotNull { index ->
+                    val item = memoryRecords.optJSONObject(index) ?: return@mapNotNull null
                     val body = (item.optString("title") + " " + item.optString("content")).lowercase(Locale.ROOT)
                     val score = terms.count { body.contains(it) }
                     if (score > 0) score to item else null
