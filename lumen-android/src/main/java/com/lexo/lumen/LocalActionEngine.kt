@@ -17,7 +17,6 @@ import java.util.UUID
  */
 internal object LocalActionEngine {
     private const val PREFS = "aurion_agent_state"
-    private const val MAX_RECORDS = 250
     private const val MAX_TEXT = 8000
 
     data class ToolCall(val name: String, val arguments: JSONObject)
@@ -26,33 +25,21 @@ internal object LocalActionEngine {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return when (call.name) {
             "memory.remember" -> {
-                val title = call.arguments.optString("title").trim().take(120)
-                val content = call.arguments.optString("content").trim().take(MAX_TEXT)
+                val title = call.arguments.optString("title").trim().take(240)
+                val content = call.arguments.optString("content").trim().take(100_000)
                 require(content.isNotBlank()) { "A memória precisa ter conteúdo." }
-                val records = read(prefs.getString("memories", "[]"))
-                val fingerprint = content.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
-                if ((0 until records.length()).any { i -> records.optJSONObject(i)?.optString("content")?.lowercase(Locale.ROOT)?.replace(Regex("\\s+"), " ") == fingerprint }) {
-                    "Essa memória já estava registrada."
-                } else {
-                    records.put(JSONObject().put("id", UUID.randomUUID().toString()).put("title", title).put("content", content).put("created_at", now()))
-                    prefs.edit().putString("memories", trim(records).toString()).apply()
-                    "Memória salva no armazenamento local do AURION."
-                }
+                val saved = PersistentMemoryStore.get(context).save("fact", title, content)
+                if (saved) "Memória salva no banco persistente do AURION."
+                else "Essa informação já estava registrada na memória persistente."
             }
             "memory.search" -> {
-                val query = call.arguments.optString("query").trim().lowercase(Locale.ROOT)
+                val query = call.arguments.optString("query").trim()
                 require(query.isNotBlank()) { "Informe o que deseja recuperar." }
-                val terms = query.split(Regex("\\W+")).filter { it.length > 1 }.toSet()
-                val memoryRecords = read(prefs.getString("memories", "[]"))
-                val matches = (0 until memoryRecords.length()).mapNotNull { index ->
-                    val item = memoryRecords.optJSONObject(index) ?: return@mapNotNull null
-                    val body = (item.optString("title") + " " + item.optString("content")).lowercase(Locale.ROOT)
-                    val score = terms.count { body.contains(it) }
-                    if (score > 0) score to item else null
-                }.sortedByDescending { it.first }.take(8)
-                if (matches.isEmpty()) "Nenhuma memória local correspondeu à busca."
-                else matches.joinToString("\n") { (_, item) -> "- ${item.optString("title")}: ${item.optString("content")}" }
+                val matches = PersistentMemoryStore.get(context).search(query, 20)
+                if (matches.isEmpty()) "Nenhuma memória correspondeu à busca."
+                else matches.joinToString("\n")
             }
+            "memory.stats" -> "Memórias persistentes registradas: " + PersistentMemoryStore.get(context).count() + "."
             "task.create" -> {
                 val title = call.arguments.optString("title").trim().take(180)
                 val description = call.arguments.optString("description").trim().take(1200)
@@ -115,10 +102,15 @@ internal object LocalActionEngine {
         } catch (_: Exception) { null }
     }
 
-    fun relevantMemories(context: Context, query: String, limit: Int = 5): String {
+    fun relevantMemories(context: Context, query: String, limit: Int = 8): String {
+        val store = PersistentMemoryStore.get(context)
+        val legacy = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("memories", "[]")
+        if (!legacy.isNullOrBlank() && legacy != "[]") store.importLegacy(legacy)
+        val durable = store.search(query, limit).joinToString("\n")
+        if (durable.isNotBlank()) return durable.take(8000)
         val terms = query.lowercase(Locale.ROOT).split(Regex("\\W+")).filter { it.length > 2 }.toSet()
         if (terms.isEmpty()) return ""
-        val records = read(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("memories", "[]"))
+        val records = read(legacy)
         return (0 until records.length()).mapNotNull { index ->
             val item = records.optJSONObject(index) ?: return@mapNotNull null
             val title = item.optString("title")
@@ -127,15 +119,9 @@ internal object LocalActionEngine {
             val score = terms.count { searchable.contains(it) }
             if (score > 0) Triple(score, title, content) else null
         }.sortedByDescending { it.first }.take(limit)
-            .joinToString("\n") { "- ${it.second}: ${it.third}" }
-            .take(4000)
+            .joinToString("\n") { "- " + it.second + ": " + it.third }.take(8000)
     }
 
     private fun read(value: String?): JSONArray = try { JSONArray(value ?: "[]") } catch (_: Exception) { JSONArray() }
-    private fun trim(array: JSONArray): JSONArray {
-        val out = JSONArray()
-        for (i in (array.length() - MAX_RECORDS).coerceAtLeast(0) until array.length()) out.put(array.getJSONObject(i))
-        return out
-    }
     private fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale("pt", "BR")).format(Date())
 }
