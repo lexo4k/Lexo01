@@ -723,6 +723,37 @@ class MainActivity : Activity() {
             }
         }
 
+        @JavascriptInterface fun speakText(text: String) {
+            val clean = text.take(3500).trim()
+            if (clean.isBlank()) return
+            runOnUiThread {
+                if (!ttsReady) {
+                    pendingSpeechText = clean
+                    notifySpeechStatus("Preparando a voz pt-BR do Android.")
+                } else textToSpeech?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "aurion-answer")
+            }
+        }
+
+        @JavascriptInterface fun stopSpeaking() {
+            runOnUiThread { textToSpeech?.stop() }
+        }
+
+        @JavascriptInterface fun startLiveConversation() {
+            runOnUiThread {
+                liveConversationEnabled = true
+                notifySpeechStatus("Conversa ao vivo ativada. O microfone fica ativo enquanto o AURION estiver aberto e em primeiro plano.")
+                startVoiceRecognition()
+            }
+        }
+
+        @JavascriptInterface fun stopLiveConversation() {
+            runOnUiThread {
+                liveConversationEnabled = false
+                speechRecognizer?.cancel()
+                notifySpeechStatus("Conversa ao vivo pausada. O microfone não está ouvindo.")
+            }
+        }
+
         @JavascriptInterface fun startVoiceRecognition() {
             runOnUiThread {
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
