@@ -1076,7 +1076,7 @@ class MainActivity : Activity() {
                                     active,
                                     agentInput,
                                     systemPrompt = system,
-                                    maxTokens = maxOf(selectedProfile().maxTokens, 256)
+                                    maxTokens = selectedProfile().maxTokens
                                 )
                                 val generatedText = generated.text.trim()
                                 val toolCall = LocalActionEngine.parseToolCall(generatedText)
@@ -1094,7 +1094,7 @@ class MainActivity : Activity() {
                                 active,
                                 agentInput + "\n\nConclua agora em texto normal. Não emita outra chamada de ferramenta.",
                                 systemPrompt = system,
-                                maxTokens = maxOf(selectedProfile().maxTokens, 256)
+                                maxTokens = selectedProfile().maxTokens
                             )
                             last
                         }
