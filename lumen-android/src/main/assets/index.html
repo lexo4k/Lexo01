@@ -122,7 +122,10 @@ function send(){
  const recalled=relevantMemories(text);const conversation=history.slice(-12,-1).map(m=>(m.role==="user"?"Pessoa: ":"AURION: ")+m.text).join("\n");const context=(conversation+"\nMEMÓRIAS PERSISTENTES RELEVANTES (fatos salvos explicitamente pela pessoa):\n"+recalled.map(x=>"- "+x).join("\n")).slice(-5000);
  try{
   const mode=$("routeMode")?.value||"auto";
-  if(mode==="online")window.AurionNative.sendOnlineMessage(text,context,requestId);
+  pending.dataset.route=(mode==="online"||(mode==="auto"&&window.AurionNative.onlineProviderReady?.()))?"online":"offline";
+  pending.dataset.autoFallback=mode==="auto"?"0":"disabled";
+  pending._aurionContext=context;pending._aurionPrompt=text;
+  if(pending.dataset.route==="online")window.AurionNative.sendOnlineMessage(text,context,requestId);
   else window.AurionNative.sendLocalMessage(text,context,requestId);
  }
  catch(e){finishError(requestId,"Falha ao iniciar o motor: "+e.message)}
@@ -138,6 +141,13 @@ window.onAurionNativeChunk=function(delta,id){
 };
 window.onAurionNativeAnswer=function(answer,failed,id){
  const el=[...$("messages").children].find(n=>n.dataset.request===id);if(!el)return;
+ if(failed&&el.dataset.route==="online"&&el.dataset.autoFallback==="0"){
+  el.dataset.autoFallback="1";el.dataset.route="offline";el.dataset.streamText="";
+  el.textContent="Conexão online indisponível. Tentando o núcleo local…";
+  $("statusLine").textContent="Alternando automaticamente para o modo offline.";
+  try{window.AurionNative.sendLocalMessage(el._aurionPrompt||"",el._aurionContext||"",id);return}
+  catch(e){answer="Falha online e offline: "+e.message}
+ }
  const text=String(answer||"");decorateAiMessage(el,text);el.classList.remove("pending");el.dataset.pending="0";
  if(!failed){history.push({role:"assistant",text});persist();$("statusLine").textContent=(($("routeMode")?.value||"offline")==="online")?"Resposta gerada pelo provedor online.":"Resposta gerada no aparelho.";if(voiceOn)window.AurionNative?.speakText?.(text)}
  else $("statusLine").textContent="O núcleo encontrou um erro.";
@@ -190,7 +200,7 @@ $("saveProvider").addEventListener("click",()=>{
  $("providerKey").value="";
  setStatus("Configuração online salva com criptografia no Android.","ready");
 });
-try{$("routeMode").value=localStorage.getItem("aurion_route_mode")||"offline";$("routeMode").addEventListener("change",e=>localStorage.setItem("aurion_route_mode",e.target.value))}catch{}
+try{$("routeMode").value=localStorage.getItem("aurion_route_mode")||"auto";$("routeMode").addEventListener("change",e=>localStorage.setItem("aurion_route_mode",e.target.value))}catch{}
 render();
 function aurionStartupCheck(){
  if(!window.AurionNative)return;
