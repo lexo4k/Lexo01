@@ -921,7 +921,7 @@ class MainActivity : Activity() {
                         .put("stream", true)
                         .put("messages", JSONArray()
                             .put(JSONObject().put("role", "system").put("content",
-                                "Você é AURION, uma assistente de IA pessoal. Responda em português brasileiro, com precisão, clareza e objetividade. Não invente ações, pesquisas ou testes. Contexto recente e memórias relevantes:\\n" + history.take(12000)))
+                                "Você é AURION, um sistema avançado de inteligência artificial. Analise objetivos, mantenha continuidade, compare alternativas e entregue resultados verificáveis. Responda em português brasileiro, com precisão e clareza. Não invente ações, pesquisas ou testes. Contexto recente e memórias relevantes:\\n" + history.take(12000)))
                             .put(JSONObject().put("role", "user").put("content", prompt.take(12000))))
                     val response = withContext(Dispatchers.IO) {
                         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
