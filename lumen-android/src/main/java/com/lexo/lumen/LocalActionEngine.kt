@@ -115,6 +115,22 @@ internal object LocalActionEngine {
         } catch (_: Exception) { null }
     }
 
+    fun relevantMemories(context: Context, query: String, limit: Int = 5): String {
+        val terms = query.lowercase(Locale.ROOT).split(Regex("\\W+")).filter { it.length > 2 }.toSet()
+        if (terms.isEmpty()) return ""
+        val records = read(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("memories", "[]"))
+        return (0 until records.length()).mapNotNull { index ->
+            val item = records.optJSONObject(index) ?: return@mapNotNull null
+            val title = item.optString("title")
+            val content = item.optString("content")
+            val searchable = (title + " " + content).lowercase(Locale.ROOT)
+            val score = terms.count { searchable.contains(it) }
+            if (score > 0) Triple(score, title, content) else null
+        }.sortedByDescending { it.first }.take(limit)
+            .joinToString("\\n") { "- ${it.second}: ${it.third}" }
+            .take(4000)
+    }
+
     private fun read(value: String?): JSONArray = try { JSONArray(value ?: "[]") } catch (_: Exception) { JSONArray() }
     private fun trim(array: JSONArray): JSONArray {
         val out = JSONArray()
