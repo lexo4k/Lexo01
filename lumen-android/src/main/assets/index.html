@@ -129,7 +129,7 @@ function send(){
  history.push({role:"user",text});persist();window.AurionNative?.recordConversationMemory?.("user",text);addMessage("user",text);
  const requestId="r"+Date.now()+Math.random().toString(16).slice(2);
  const pending=addMessage("ai","AURION está pensando…",true);
- pending.dataset.request=requestId;waiting=true;$("send").disabled=true;pending._watchdog=setTimeout(()=>{if(pending.dataset.pending!=="1")return;pending.dataset.timedOut="1";pending.classList.remove("pending");pending.dataset.pending="0";decorateAiMessage(pending,"O AURION não concluiu esta solicitação em 90 segundos. O processamento pode ter travado no motor local. Você já pode tentar novamente; esta conversa foi preservada.");waiting=false;$("send").disabled=false;$("statusLine").textContent="Tempo limite atingido. A conversa foi salva; tente novamente ou verifique o modelo.";},90000);
+ pending.dataset.request=requestId;waiting=true;$("send").disabled=true;pending._watchdog=setTimeout(()=>{if(pending.dataset.pending!=="1")return;pending.dataset.timedOut="1";pending.classList.remove("pending");pending.dataset.pending="0";decorateAiMessage(pending,"O AURION ainda não concluiu esta solicitação após 90 segundos. A interface foi liberada, mas o motor local pode continuar ocupado. Se não houver resposta, feche e reabra o aplicativo; a conversa foi preservada.");waiting=false;$("send").disabled=false;$("statusLine").textContent="Tempo limite de interface atingido. O motor pode continuar processando.";},90000);
  $("statusLine").textContent="Núcleo local AURION processando…";
  const recalled=relevantMemories(text);const conversation=history.slice(-12,-1).map(m=>(m.role==="user"?"Pessoa: ":"AURION: ")+m.text).join("\n");const context=(conversation+"\nMEMÓRIAS PERSISTENTES RELEVANTES (fatos salvos explicitamente pela pessoa):\n"+recalled.map(x=>"- "+x).join("\n")).slice(-5000);
  try{
@@ -152,7 +152,7 @@ window.onAurionNativeChunk=function(delta,id){
  $("messages").scrollTop=$("messages").scrollHeight;
 };
 window.onAurionNativeAnswer=function(answer,failed,id){
- const el=[...$("messages").children].find(n=>n.dataset.request===id);if(!el||el.dataset.timedOut==="1")return;
+ const el=[...$("messages").children].find(n=>n.dataset.request===id);if(!el)return;
  if(el._watchdog)clearTimeout(el._watchdog);
  if(failed&&el.dataset.route==="online"&&el.dataset.autoFallback==="0"){
   el.dataset.autoFallback="1";el.dataset.route="offline";el.dataset.streamText="";
