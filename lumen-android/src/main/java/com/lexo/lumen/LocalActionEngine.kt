@@ -18,6 +18,7 @@ import java.util.UUID
 internal object LocalActionEngine {
     private const val PREFS = "aurion_agent_state"
     private const val MAX_TEXT = 8000
+    private const val MAX_TASK_RECORDS = 250
 
     data class ToolCall(val name: String, val arguments: JSONObject)
 
@@ -123,5 +124,10 @@ internal object LocalActionEngine {
     }
 
     private fun read(value: String?): JSONArray = try { JSONArray(value ?: "[]") } catch (_: Exception) { JSONArray() }
+    private fun trim(array: JSONArray): JSONArray {
+        val out = JSONArray()
+        for (i in (array.length() - MAX_TASK_RECORDS).coerceAtLeast(0) until array.length()) out.put(array.getJSONObject(i))
+        return out
+    }
     private fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale("pt", "BR")).format(Date())
 }
